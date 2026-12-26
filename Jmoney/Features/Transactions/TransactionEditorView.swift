@@ -33,6 +33,7 @@ struct TransactionEditorView: View {
     let target: TransactionEditorTarget
 
     @State private var viewModel: TransactionEditorViewModel
+    @State private var showAmountCalculator = false
     @FocusState private var amountFocused: Bool
 
     init(target: TransactionEditorTarget) {
@@ -111,8 +112,25 @@ struct TransactionEditorView: View {
                     }
                 }
 
-                TextField("Amount", text: $viewModel.amountText)
-                    .focused($amountFocused)
+                HStack(spacing: 8) {
+                    TextField("Amount", text: $viewModel.amountText)
+                        .focused($amountFocused)
+                    Button {
+                        showAmountCalculator = true
+                    } label: {
+                        Image(systemName: "plus.forwardslash.minus")
+                    }
+                    .buttonStyle(.bordered)
+                    .help("Open calculator")
+                    .popover(isPresented: $showAmountCalculator, arrowEdge: .bottom) {
+                        AmountCalculatorPopover(initialValue: viewModel.amountText) { result in
+                            viewModel.amountText = result
+                            showAmountCalculator = false
+                        } onCancel: {
+                            showAmountCalculator = false
+                        }
+                    }
+                }
                 if let message = viewModel.amountError {
                     fieldError(message)
                 }

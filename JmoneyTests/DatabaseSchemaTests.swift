@@ -16,7 +16,7 @@ final class DatabaseSchemaTests: XCTestCase {
         let dbQueue = try makeMigratedDatabase()
         try dbQueue.read { db in
             for table in [
-                "transactions", "goals", "budgets", "categories",
+                "transactions", "goals", "goal_contributions", "budgets", "categories",
                 "payees", "quick_transactions", "transaction_groups",
             ] {
                 XCTAssertTrue(try db.tableExists(table), "Missing table: \(table)")

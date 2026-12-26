@@ -24,6 +24,7 @@ struct GoalsView: View {
     }
     @State private var selection: Goal.ID?
     @State private var editorTarget: GoalEditorTarget?
+    @State private var selectedGoalForContributions: Goal?
     @State private var pendingDeletion: Goal?
 
     var body: some View {
@@ -66,6 +67,12 @@ struct GoalsView: View {
                 editorTarget = nil
             }
         }
+        .sheet(item: $selectedGoalForContributions) { goal in
+            GoalContributionsView(goalId: goal.id) { goalToEdit in
+                selectedGoalForContributions = nil
+                editorTarget = .edit(goalToEdit)
+            }
+        }
         .alert(
             "Delete Goal?",
             isPresented: Binding(
@@ -95,9 +102,12 @@ struct GoalsView: View {
 
                     LazyVGrid(columns: columns, spacing: 14) {
                         ForEach(viewModel.goals) { goal in
-                            GoalRow(goal: goal, info: viewModel.cardInfo(for: goal))
-                                .onTapGesture(count: 2) { editorTarget = .edit(goal) }
-                                .contextMenu { rowMenu(for: goal) }
+                            GoalRow(goal: goal, info: viewModel.cardInfo(for: goal)) {
+                                editorTarget = .edit(goal)
+                            }
+                            .contentShape(Rectangle())
+                            .onTapGesture { selectedGoalForContributions = goal }
+                            .contextMenu { rowMenu(for: goal) }
                         }
                     }
                     .padding(16)
@@ -124,6 +134,7 @@ struct GoalsView: View {
 
     @ViewBuilder
     private func rowMenu(for goal: Goal) -> some View {
+        Button("Contributions…") { selectedGoalForContributions = goal }
         Button("Edit…") { editorTarget = .edit(goal) }
 
         Divider()

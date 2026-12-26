@@ -8,6 +8,7 @@ import SwiftUI
 struct GoalRow: View {
     let goal: Goal
     let info: GoalService.CardInfo
+    var onEdit: (() -> Void)? = nil
 
     @State private var isHovered = false
 
@@ -66,6 +67,16 @@ struct GoalRow: View {
                 .font(.headline)
                 .lineLimit(1)
             Spacer(minLength: 8)
+            if let onEdit {
+                Button(action: onEdit) {
+                    Image(systemName: "pencil")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 24, height: 24)
+                }
+                .buttonStyle(.borderless)
+                .help("Edit Goal")
+            }
         }
     }
 

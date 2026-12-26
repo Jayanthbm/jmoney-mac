@@ -15,6 +15,7 @@ enum SettingsService {
     static let tablesClearedByReset = [
         "transactions",
         "budgets",
+        "goal_contributions",
         "goals",
         "categories",
         "payees",
@@ -51,6 +52,7 @@ enum SettingsService {
             "@last_sync_transactions_\(userId)",
             "@last_sync_budgets_\(userId)",
             "@last_sync_goals_\(userId)",
+            "@last_sync_goal_contributions_\(userId)",
             "@last_sync_categories_\(userId)",
             "@last_sync_payees_\(userId)",
             "@initial_budget_sync_checked_\(userId)",

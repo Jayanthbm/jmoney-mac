@@ -56,9 +56,20 @@ struct GoalEditorView: View {
                         fieldError(message)
                     }
 
-                    TextField("Currently Saved", text: $viewModel.currentAmountText, prompt: Text("₹0"))
-                    if let message = viewModel.currentAmountError {
-                        fieldError(message)
+                    if viewModel.isEditing {
+                        LabeledContent("Currently Saved") {
+                            Text(AppFormat.currency(target.goal?.currentAmount ?? 0))
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
+                        Text("Add or remove deposits from the goal's Contributions view.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        TextField("Starting Saved Amount", text: $viewModel.currentAmountText, prompt: Text("₹0"))
+                        if let message = viewModel.currentAmountError {
+                            fieldError(message)
+                        }
                     }
                 }
 

@@ -100,15 +100,22 @@ final class GoalEditorViewModel {
         )
         guard validation.isValid else { return false }
 
-        // `parseFloat(x) || 0` — both values are valid by now, so this only guards
-        // the (impossible) NaN case.
         guard
-            let goalAmount = Double(targetAmountText.trimmingCharacters(in: .whitespacesAndNewlines)),
-            let currentAmount = Double(currentAmountText.trimmingCharacters(in: .whitespacesAndNewlines))
+            let goalAmount = Double(targetAmountText.trimmingCharacters(in: .whitespacesAndNewlines))
         else { return false }
+
+        let currentAmount: Double
+        if let existing = mode.existing {
+            currentAmount = existing.currentAmount
+        } else if let parsed = Double(currentAmountText.trimmingCharacters(in: .whitespacesAndNewlines)) {
+            currentAmount = parsed
+        } else {
+            return false
+        }
 
         guard let userId, let pool else { return false }
 
+        let isCreating = mode.existing == nil
         let draft = GoalService.Draft(
             existing: mode.existing,
             name: trimmedName,
@@ -124,6 +131,22 @@ final class GoalEditorViewModel {
         do {
             try await pool.write { db in
                 try GoalService.save(record, in: db)
+                if isCreating && record.currentAmount > 0 {
+                    let opening = GoalContribution(
+                        id: UUID().uuidString.lowercased(),
+                        goalId: record.id,
+                        userId: userId,
+                        amount: record.currentAmount,
+                        note: "Initial balance",
+                        date: GoalService.todayDateString(),
+                        createdAt: SyncPreference.now,
+                        syncStatus: 1,
+                        deleted: 0
+                    )
+                    try GoalService.insertContribution(
+                        opening, syncStatus: 1, updateGoalTotal: false, in: db
+                    )
+                }
             }
             return true
         } catch {

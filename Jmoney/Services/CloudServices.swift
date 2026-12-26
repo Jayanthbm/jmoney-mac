@@ -113,4 +113,7 @@ struct UnconfiguredSyncBackend: SyncBackend {
     func upsert(table: String, records: [RemoteRecord]) async throws { try fail() }
     func upsertReturningTid(table: String, record: RemoteRecord) async throws -> Int? { try fail() }
     func delete(table: String, id: String) async throws { try fail() }
+    func softDelete(table: String, id: String, userId: String, updatedAt: String) async throws {
+        try fail()
+    }
 }

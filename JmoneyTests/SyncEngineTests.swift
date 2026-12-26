@@ -123,6 +123,11 @@ final class SyncEngineTests: XCTestCase {
             deleted.append((table, id))
         }
 
+        func softDelete(table: String, id: String, userId: String, updatedAt: String) async throws {
+            try failIfNeeded()
+            deleted.append((table, id))
+        }
+
         private func failIfNeeded() throws {
             if let error { throw error }
         }

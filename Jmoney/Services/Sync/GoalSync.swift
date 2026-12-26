@@ -100,6 +100,154 @@ enum GoalSync {
         }
 
         SyncPreference.saveLastSync(entity: .goals, userId: userId, at: now, defaults: defaults)
+
+        await syncContributions(
+            userId: userId, writer: writer, backend: backend, now: now, defaults: defaults
+        )
         return rows.count
     }
+
+    // MARK: - Goal Contributions
+
+    /// `SELECT * FROM goal_contributions WHERE user_id = ? AND sync_status = 1`.
+    static func pendingContributions(userId: String, in db: Database) throws -> [GoalContribution] {
+        try GoalContribution.fetchAll(
+            db,
+            sql: "SELECT * FROM goal_contributions WHERE user_id = ? AND sync_status = 1",
+            arguments: [userId]
+        )
+    }
+
+    static func contributionPayload(
+        from contribution: GoalContribution,
+        updatedAt: String
+    ) -> RemoteRecord {
+        .object([
+            "id": .string(contribution.id),
+            "goal_id": .string(contribution.goalId),
+            "user_id": .string(contribution.userId),
+            "amount": .number(contribution.amount),
+            "note": .optional(contribution.note),
+            "date": .string(contribution.date),
+            "created_at": .string(contribution.createdAt ?? updatedAt),
+            "updated_at": .string(updatedAt),
+            "deleted": .bool(false),
+        ])
+    }
+
+    static func contribution(from row: RemoteRecord, userId: String, fallbackDate: String) -> GoalContribution {
+        GoalContribution(
+            id: row.string("id") ?? "",
+            goalId: row.string("goal_id") ?? "",
+            userId: row.string("user_id") ?? userId,
+            amount: row["amount"]?.doubleValue ?? 0,
+            note: row.string("note"),
+            date: row.string("date") ?? "",
+            createdAt: row.string("created_at") ?? fallbackDate,
+            syncStatus: 0,
+            deleted: 0
+        )
+    }
+
+    /// Pushes unsynced local goal contributions to Supabase.
+    /// Soft-deleted rows are soft-deleted remotely (so `trg_goal_contributions_recalc`
+    /// fires) and then hard-deleted locally.
+    static func pushContributions(
+        userId: String,
+        writer: any DatabaseWriter,
+        backend: any SyncBackend,
+        now: Date = Date()
+    ) async throws {
+        let pending = try await writer.read { try pendingContributions(userId: userId, in: $0) }
+        guard !pending.isEmpty else { return }
+
+        let timestamp = ISO8601DateFormatter.fractional.string(from: now)
+        for entry in pending {
+            if entry.deleted == 1 {
+                try await backend.softDelete(
+                    table: RemoteTable.goalContributions,
+                    id: entry.id,
+                    userId: userId,
+                    updatedAt: timestamp
+                )
+                try await writer.write { db in
+                    try db.execute(
+                        sql: "DELETE FROM goal_contributions WHERE id = ? AND user_id = ?",
+                        arguments: [entry.id, userId]
+                    )
+                }
+            } else {
+                try await backend.upsert(
+                    table: RemoteTable.goalContributions,
+                    records: [contributionPayload(from: entry, updatedAt: timestamp)]
+                )
+                try await writer.write { db in
+                    try SyncRowWriter.markClean(
+                        table: RemoteTable.goalContributions,
+                        id: entry.id,
+                        userId: userId,
+                        in: db
+                    )
+                }
+            }
+        }
+    }
+
+    /// Pulls goal contributions from Supabase, preserving any local unsynced
+    /// (`sync_status = 1`) rows.
+    @discardableResult
+    static func pullContributions(
+        userId: String,
+        writer: any DatabaseWriter,
+        backend: any SyncBackend,
+        now: Date = Date(),
+        defaults: UserDefaults = .standard
+    ) async throws -> Int {
+        try await pushContributions(userId: userId, writer: writer, backend: backend, now: now)
+
+        let rows = try await backend.fetchAll(table: RemoteTable.goalContributions, userId: userId)
+        let fallbackCreatedAt = ISO8601DateFormatter.fractional.string(from: now)
+
+        try await writer.write { db in
+            try db.execute(
+                sql: "DELETE FROM goal_contributions WHERE user_id = ? AND sync_status = 0",
+                arguments: [userId]
+            )
+            for row in rows {
+                if row["deleted"]?.boolValue == true { continue }
+                var record = contribution(from: row, userId: userId, fallbackDate: fallbackCreatedAt)
+                try record.insert(db, onConflict: .replace)
+            }
+        }
+
+        SyncPreference.saveLastSyncGoalContributions(userId: userId, at: now, defaults: defaults)
+        return rows.count
+    }
+
+    /// Safe wrapper mirroring `jayledger`'s `syncGoalContributions`: errors are
+    /// logged and skipped so goals sync still completes if the remote table isn't ready.
+    static func syncContributions(
+        userId: String,
+        writer: any DatabaseWriter,
+        backend: any SyncBackend,
+        now: Date = Date(),
+        defaults: UserDefaults = .standard
+    ) async {
+        do {
+            try await pullContributions(
+                userId: userId, writer: writer, backend: backend, now: now, defaults: defaults
+            )
+        } catch {
+            // Match jayledger behavior: log and skip without failing goal sync.
+            print("[GoalContributions] Sync skipped: \(error.localizedDescription)")
+        }
+    }
+}
+
+private extension ISO8601DateFormatter {
+    static let fractional: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }()
 }

@@ -48,6 +48,14 @@ final class SettingsServiceTests: XCTestCase {
             )
             try db.execute(
                 sql: """
+                    INSERT INTO goal_contributions
+                        (id, goal_id, user_id, amount, note, date, created_at, sync_status, deleted)
+                    VALUES (?, ?, ?, 1000, 'Initial balance', '2026-09-21', '2026-09-21T09:00:00.000Z', 0, 0)
+                    """,
+                arguments: ["gc-\(userId)", "g-\(userId)", userId]
+            )
+            try db.execute(
+                sql: """
                     INSERT INTO categories
                         (id, name, type, icon, app_icon, user_id, is_living_cost, priority, sync_status)
                     VALUES (?, 'Food', 'Expense', '', 'fastfood', ?, 1, 1, 0)
@@ -140,7 +148,7 @@ final class SettingsServiceTests: XCTestCase {
     func testClearedTableListMatchesTheSource() {
         XCTAssertEqual(
             SettingsService.tablesClearedByReset,
-            ["transactions", "budgets", "goals", "categories", "payees", "transaction_groups"]
+            ["transactions", "budgets", "goal_contributions", "goals", "categories", "payees", "transaction_groups"]
         )
     }
 
@@ -156,6 +164,7 @@ final class SettingsServiceTests: XCTestCase {
                 "@last_sync_transactions_u1",
                 "@last_sync_budgets_u1",
                 "@last_sync_goals_u1",
+                "@last_sync_goal_contributions_u1",
                 "@last_sync_categories_u1",
                 "@last_sync_payees_u1",
                 "@initial_budget_sync_checked_u1",
@@ -194,7 +203,7 @@ final class SettingsServiceTests: XCTestCase {
 
         let removed = SettingsService.resetPreferences(userId: user, defaults: defaults)
 
-        XCTAssertEqual(removed.count, 12)
+        XCTAssertEqual(removed.count, 13)
         for key in SettingsService.resetStorageKeys(userId: user) {
             XCTAssertNil(defaults.string(forKey: key), key)
         }

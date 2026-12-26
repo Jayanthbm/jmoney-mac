@@ -12,6 +12,7 @@ enum RemoteTable {
     static let payees = "payees"
     static let budgets = "budgets"
     static let goals = "goals"
+    static let goalContributions = "goal_contributions"
     static let quickTransactions = "quick_transactions"
     static let transactionGroups = "transaction_groups"
 }
@@ -47,6 +48,10 @@ protocol SyncBackend: Sendable {
 
     /// `delete from <table> where id = ?` — the remote half of a soft delete.
     func delete(table: String, id: String) async throws
+
+    /// `update <table> set deleted = true, updated_at = ? where id = ? and user_id = ?`
+    /// — used by `goal_contributions` so server triggers recalculate totals on soft-delete.
+    func softDelete(table: String, id: String, userId: String, updatedAt: String) async throws
 }
 
 /// Why a sync could not run or complete.

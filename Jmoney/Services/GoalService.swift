@@ -189,4 +189,86 @@ enum GoalService {
         )
         return db.changesCount
     }
+
+    // MARK: - Contributions
+
+    /// `getGoalContributions` — non-deleted deposits for one goal, newest first.
+    static func contributions(
+        goalId: String,
+        userId: String,
+        in db: Database
+    ) throws -> [GoalContribution] {
+        try GoalContribution.fetchAll(
+            db,
+            sql: """
+                SELECT * FROM goal_contributions
+                WHERE goal_id = ? AND user_id = ? AND deleted = 0
+                ORDER BY date DESC, created_at DESC
+                """,
+            arguments: [goalId, userId]
+        )
+    }
+
+    /// `insertGoalContribution` — inserts/replaces a contribution row and
+    /// optionally bumps the parent goal's `current_amount` (and marks it dirty).
+    static func insertContribution(
+        _ contribution: GoalContribution,
+        syncStatus: Int = 1,
+        updateGoalTotal: Bool = true,
+        in db: Database
+    ) throws {
+        var record = contribution
+        record.createdAt = record.createdAt ?? SyncPreference.now
+        record.syncStatus = syncStatus
+        record.deleted = 0
+        try record.insert(db, onConflict: .replace)
+
+        if updateGoalTotal {
+            try db.execute(
+                sql: """
+                    UPDATE goals
+                    SET current_amount = current_amount + ?, sync_status = 1
+                    WHERE id = ? AND user_id = ?
+                    """,
+                arguments: [record.amount, record.goalId, record.userId]
+            )
+        }
+    }
+
+    /// `deleteGoalContributionAsync` — soft-deletes a contribution and subtracts
+    /// its amount from the parent goal, clamped at 0.
+    static func softDeleteContribution(
+        id: String,
+        goalId: String,
+        amount: Double,
+        userId: String,
+        in db: Database
+    ) throws {
+        try db.execute(
+            sql: """
+                UPDATE goal_contributions
+                SET deleted = 1, sync_status = 1
+                WHERE id = ? AND user_id = ?
+                """,
+            arguments: [id, userId]
+        )
+        try db.execute(
+            sql: """
+                UPDATE goals
+                SET current_amount = MAX(0, current_amount - ?), sync_status = 1
+                WHERE id = ? AND user_id = ?
+                """,
+            arguments: [amount, goalId, userId]
+        )
+    }
+
+    /// Local calendar date string (`YYYY-MM-DD`) matching `getTodayISO()` in
+    /// `GoalContributionsModal.tsx`.
+    static func todayDateString(for date: Date = Date(), calendar: Calendar = .current) -> String {
+        let components = calendar.dateComponents([.year, .month, .day], from: date)
+        let y = components.year ?? 1970
+        let m = components.month ?? 1
+        let d = components.day ?? 1
+        return String(format: "%04d-%02d-%02d", y, m, d)
+    }
 }

@@ -56,6 +56,22 @@ enum SyncPreference {
         entity.storageKeyFragment + userId
     }
 
+    /// `@last_sync_goal_contributions_<userId>` — written by `GoalSync.pullContributions`.
+    static func lastSyncGoalContributionsKey(userId: String) -> String {
+        "@last_sync_goal_contributions_\(userId)"
+    }
+
+    static func saveLastSyncGoalContributions(
+        userId: String,
+        at date: Date,
+        defaults: UserDefaults = .standard
+    ) {
+        defaults.set(
+            fractionalFormatter.string(from: date),
+            forKey: lastSyncGoalContributionsKey(userId: userId)
+        )
+    }
+
     /// `groupService.ts`'s own `LAST_SYNC_KEY` — `@last_sync_groups_<userId>`.
     ///
     /// The sync module writes the `-transaction_groups_` spelling (see

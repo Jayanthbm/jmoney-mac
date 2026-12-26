@@ -70,6 +70,11 @@ final class Phase14CompletionTests: XCTestCase {
             if let error { throw error }
             deleted.append((table, id))
         }
+
+        func softDelete(table: String, id: String, userId: String, updatedAt: String) async throws {
+            if let error { throw error }
+            deleted.append((table, id))
+        }
     }
 
     private func makeService(
@@ -247,6 +252,8 @@ final class Phase14CompletionTests: XCTestCase {
         func upsertReturningTid(table: String, record: RemoteRecord) async throws -> Int? { nil }
 
         func delete(table: String, id: String) async throws {}
+
+        func softDelete(table: String, id: String, userId: String, updatedAt: String) async throws {}
     }
 
     func testGroupPushUsesTheGroupServiceKeyShape() throws {

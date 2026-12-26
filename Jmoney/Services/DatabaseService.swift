@@ -183,6 +183,27 @@ final class DatabaseService {
                 """)
         }
 
+        migrator.registerMigration("v2_goal_contributions") { db in
+            try db.execute(sql: """
+                CREATE TABLE IF NOT EXISTS goal_contributions (
+                    id TEXT PRIMARY KEY NOT NULL,
+                    goal_id TEXT NOT NULL,
+                    user_id TEXT NOT NULL,
+                    amount REAL NOT NULL,
+                    note TEXT,
+                    date TEXT NOT NULL,
+                    created_at TEXT,
+                    sync_status INTEGER DEFAULT 1,
+                    deleted INTEGER DEFAULT 0
+                );
+                """)
+
+            try db.execute(sql: """
+                CREATE INDEX IF NOT EXISTS idx_goal_contrib_goal_user
+                    ON goal_contributions(goal_id, user_id, deleted, date);
+                """)
+        }
+
         return migrator
     }
 }

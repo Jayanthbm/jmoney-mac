@@ -88,4 +88,17 @@ struct SupabaseSyncBackend: SyncBackend {
             .eq("id", value: id)
             .execute()
     }
+
+    func softDelete(table: String, id: String, userId: String, updatedAt: String) async throws {
+        let patch: RemoteRecord = .object([
+            "deleted": .bool(true),
+            "updated_at": .string(updatedAt),
+        ])
+        try await client
+            .from(table)
+            .update(patch)
+            .eq("id", value: id)
+            .eq("user_id", value: userId)
+            .execute()
+    }
 }
