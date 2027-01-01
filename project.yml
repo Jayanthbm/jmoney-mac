@@ -8,10 +8,10 @@ options:
 packages:
   GRDB:
     url: https://github.com/groue/GRDB.swift
-    from: "7.0.0"
+    from: "7.12.1"
   Supabase:
     url: https://github.com/supabase/supabase-swift
-    from: "2.0.0"
+    from: "2.56.0"
 
 targets:
   Jmoney:
