@@ -32,6 +32,7 @@ enum CategorySync {
             "app_icon": .optional(category.appIcon),
             "user_id": .string(category.userId),
             "priority": .number(Double(category.priority)),
+            "is_living_cost": .bool(category.isLivingCost != 0),
         ])
     }
 
@@ -72,7 +73,7 @@ enum CategorySync {
             icon: row.string("icon") ?? "",
             appIcon: row.string("app_icon") ?? "",
             userId: row.string("user_id") ?? userId,
-            isLivingCost: 0,
+            isLivingCost: (row["is_living_cost"]?.boolValue ?? ((row["is_living_cost"]?.intValue ?? 0) != 0)) ? 1 : 0,
             syncStatus: 0,
             priority: row["priority"]?.intValue ?? 0
         )

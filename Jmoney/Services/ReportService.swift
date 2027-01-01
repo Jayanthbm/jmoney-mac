@@ -1139,11 +1139,10 @@ enum ReportService {
         return categories.filter { $0.name.lowercased().contains(needle) }
     }
 
-    /// `toggleCategoryLivingCost`. A **local-only** flag — the sync layer strips
-    /// `is_living_cost` on push and omits it on pull — so it is not marked dirty.
+    /// `toggleCategoryLivingCost` — marks the category dirty so `is_living_cost` syncs with Supabase.
     static func setLivingCost(categoryId: String, isLivingCost: Bool, in db: Database) throws {
         try db.execute(
-            sql: "UPDATE categories SET is_living_cost = ? WHERE id = ?",
+            sql: "UPDATE categories SET is_living_cost = ?, sync_status = 1 WHERE id = ?",
             arguments: [isLivingCost ? 1 : 0, categoryId]
         )
     }
