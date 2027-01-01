@@ -382,6 +382,16 @@ final class TransactionEditorViewModel {
             try await pool.write { db in
                 try TransactionService.save(record, in: db)
             }
+            if type == "Expense", let userId, !userId.isEmpty {
+                let txDate = date
+                Task {
+                    await NotificationService.checkBudgetThresholds(
+                        userId: userId,
+                        pool: pool,
+                        referenceDate: txDate
+                    )
+                }
+            }
             return true
         } catch {
             saveErrorMessage = error.localizedDescription

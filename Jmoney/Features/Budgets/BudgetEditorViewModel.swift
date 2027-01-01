@@ -153,6 +153,12 @@ final class BudgetEditorViewModel {
             try await pool.write { db in
                 try BudgetService.save(record, in: db)
             }
+            Task {
+                await NotificationService.checkBudgetThresholds(
+                    userId: userId,
+                    pool: pool
+                )
+            }
             return true
         } catch {
             saveErrorMessage = error.localizedDescription

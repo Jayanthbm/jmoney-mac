@@ -14,6 +14,7 @@ final class SettingsViewModel {
     // MARK: - State
 
     private(set) var reminder: ReminderPreference = .none
+    private(set) var budgetAlertThreshold: NotificationService.BudgetAlertThreshold = .off
     private(set) var biometricsEnabled = false
     private(set) var lastSynced: Date?
     private(set) var isResetting = false
@@ -67,8 +68,29 @@ final class SettingsViewModel {
     @MainActor
     func load(userId: String?) {
         reminder = ReminderPreference.stored(in: defaults)
+        budgetAlertThreshold = NotificationService.BudgetAlertThreshold.stored(in: defaults)
         biometricsEnabled = BiometricPreference.isEnabled(in: defaults)
         lastSynced = SyncPreference.lastFullSync(userId: userId, defaults: defaults)
+    }
+
+    // MARK: - Budget Alerts
+
+    @MainActor
+    func selectBudgetAlertThreshold(_ choice: NotificationService.BudgetAlertThreshold) async {
+        if choice != .off {
+            let granted = await NotificationService.requestPermission()
+            guard granted else {
+                budgetAlertThreshold = .off
+                NotificationService.BudgetAlertThreshold.save(.off, in: defaults)
+                statusMessage = "Not notified: allow Jmoney in System Settings › Notifications."
+                return
+            }
+        }
+        budgetAlertThreshold = choice
+        NotificationService.BudgetAlertThreshold.save(choice, in: defaults)
+        statusMessage = choice == .off
+            ? "Budget alerts off."
+            : "Budget alerts set to \(choice.title)."
     }
 
     // MARK: - Reminders

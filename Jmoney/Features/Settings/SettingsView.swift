@@ -99,6 +99,25 @@ struct SettingsView: View {
                 showReminderChooser = true
             }
 
+            Picker(
+                selection: Binding(
+                    get: { viewModel.budgetAlertThreshold },
+                    set: { choice in
+                        Task { await viewModel.selectBudgetAlertThreshold(choice) }
+                    }
+                )
+            ) {
+                ForEach(NotificationService.BudgetAlertThreshold.allCases) { option in
+                    Text(option.title).tag(option)
+                }
+            } label: {
+                SettingsRowLabel(
+                    systemImage: "exclamationmark.triangle",
+                    title: "Budget Alerts",
+                    detail: "Independent of Daily Reminders"
+                )
+            }
+
             Toggle(
                 isOn: Binding(
                     get: { viewModel.biometricsEnabled },
