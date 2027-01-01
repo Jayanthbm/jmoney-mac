@@ -12,7 +12,14 @@ struct GoalRow: View {
 
     @State private var isHovered = false
 
-    private var accent: Color { info.isComplete ? .green : .accentColor }
+    private var accent: Color {
+        let pct = info.percentage
+        if pct >= 100 { return Color(red: 0.29, green: 0.87, blue: 0.50) } // #4ADE80
+        if pct >= 75 { return Color(red: 0.66, green: 0.33, blue: 0.97) }  // #A855F7
+        if pct >= 50 { return Color(red: 0.02, green: 0.71, blue: 0.83) }  // #06B6D4
+        if pct >= 25 { return Color(red: 0.96, green: 0.62, blue: 0.04) }  // #F59E0B
+        return .accentColor
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {

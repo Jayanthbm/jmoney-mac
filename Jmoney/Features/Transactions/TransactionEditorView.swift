@@ -34,6 +34,7 @@ struct TransactionEditorView: View {
 
     @State private var viewModel: TransactionEditorViewModel
     @State private var showAmountCalculator = false
+    @State private var hoveredDescription: String?
     @FocusState private var amountFocused: Bool
 
     init(target: TransactionEditorTarget) {
@@ -88,6 +89,13 @@ struct TransactionEditorView: View {
                     displayedComponents: [.date, .hourAndMinute]
                 )
 
+                Picker("Payee", selection: payeeBinding) {
+                    Text("None").tag(String?.none)
+                    ForEach(viewModel.lookups.payees) { payee in
+                        Text(payee.name).tag(Optional(payee.id))
+                    }
+                }
+
                 Picker("Category", selection: categoryBinding) {
                     Text("Select a category…").tag(String?.none)
                     ForEach(viewModel.categoriesForPicker) { category in
@@ -97,11 +105,21 @@ struct TransactionEditorView: View {
                 if let message = viewModel.categoryError {
                     fieldError(message)
                 }
-
-                Picker("Payee", selection: payeeBinding) {
-                    Text("None").tag(String?.none)
-                    ForEach(viewModel.lookups.payees) { payee in
-                        Text(payee.name).tag(Optional(payee.id))
+                if viewModel.suggestedCategories.count >= 2 {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            Text("Suggested:")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                            ForEach(viewModel.suggestedCategories) { cat in
+                                Button(cat.name) {
+                                    viewModel.select(categoryId: cat.id)
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.mini)
+                                .tint(viewModel.selectedCategoryId == cat.id ? .accentColor : nil)
+                            }
+                        }
                     }
                 }
 
@@ -159,6 +177,36 @@ struct TransactionEditorView: View {
                 TextField("Description", text: $viewModel.descriptionText)
                 if let message = viewModel.descriptionError {
                     fieldError(message)
+                }
+                if !viewModel.recentDescriptionsForSelectedPayee.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 6) {
+                            Text("Recent:")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                            ForEach(viewModel.recentDescriptionsForSelectedPayee, id: \.self) { recent in
+                                Button {
+                                    viewModel.descriptionText = recent
+                                } label: {
+                                    Text(recent)
+                                        .lineLimit(1)
+                                        .truncationMode(.tail)
+                                        .frame(maxWidth: 140, alignment: .leading)
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.mini)
+                                .onHover { hovering in
+                                    hoveredDescription = hovering ? recent : nil
+                                }
+                            }
+                        }
+                        if let hovered = hoveredDescription {
+                            Text(hovered)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                 }
 
                 TextField("Product Link", text: $viewModel.productLinkText)

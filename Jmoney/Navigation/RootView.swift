@@ -1,4 +1,5 @@
 import AppKit
+import CoreSpotlight
 import GRDB
 import SwiftUI
 
@@ -101,6 +102,28 @@ struct RootView: View {
         .onChange(of: sessionStore.userId) { _, userId in
             appState.refreshLastSync(userId: userId)
         }
+        .onContinueUserActivity(CSSearchableItemActionType) { activity in
+            guard let id = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String,
+                  id.hasPrefix("tx:")
+            else { return }
+            let txId = String(id.dropFirst(3))
+            Task { await openSpotlightTransaction(id: txId) }
+        }
+    }
+
+    @MainActor
+    private func openSpotlightTransaction(id: String) async {
+        guard let pool = database.pool, let userId = sessionStore.userId else { return }
+        guard let tx = try? await pool.read({ db in
+            try Transaction.fetchOne(
+                db,
+                sql: "SELECT * FROM transactions WHERE id = ? AND user_id = ? AND deleted = 0",
+                arguments: [id, userId]
+            )
+        }) else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        appState.selectedSection = .transactions
+        appState.editTransaction(tx)
     }
 
     /// The quick-transaction picker hands its selection over as it closes; the

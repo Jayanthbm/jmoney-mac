@@ -59,6 +59,95 @@ enum TransactionHelpers {
 
     // MARK: - Recent Amounts & Smart Defaults
 
+    struct SmartSuggestions: Equatable {
+        let categoryIds: [String]
+        let defaultGroupId: String?
+        let amounts: [Double]
+        let descriptions: [String]
+
+        static let empty = SmartSuggestions(categoryIds: [], defaultGroupId: nil, amounts: [], descriptions: [])
+    }
+
+    /// Frequency × Recency weighted suggestions for a payee within the given `type`.
+    /// - Last 30 days: 3.0× · 31–90 days: 2.0× · older: 1.0×
+    /// - `defaultGroupId` is only set if the top group represents ≥ 50% of matching transactions.
+    static func smartSuggestions(
+        forPayee payeeId: String,
+        type: String,
+        in transactions: [Transaction],
+        referenceDate: Date = Date()
+    ) -> SmartSuggestions {
+        let matching = transactions
+            .filter { $0.payeeId == payeeId && $0.deleted == 0 && $0.type == type }
+            .sorted { $0.transactionTimestamp > $1.transactionTimestamp }
+        guard !matching.isEmpty else { return .empty }
+
+        func weight(for tx: Transaction) -> Double {
+            guard let date = TransactionTimestamp.parse(tx.transactionTimestamp) else { return 1.0 }
+            let days = referenceDate.timeIntervalSince(date) / 86_400
+            if days <= 30 { return 3.0 }
+            if days <= 90 { return 2.0 }
+            return 1.0
+        }
+
+        var catScores: [String: Double] = [:]
+        var grpScores: [String: Double] = [:]
+        var grpCounts: [String: Int] = [:]
+        var amtScores: [Double: Double] = [:]
+        var descScores: [String: (label: String, score: Double)] = [:]
+
+        for tx in matching {
+            let w = weight(for: tx)
+            if let catId = tx.categoryId, !catId.isEmpty, catId != "null" {
+                catScores[catId, default: 0] += w
+            }
+            if let grpId = tx.groupId, !grpId.isEmpty, grpId != "null" {
+                grpScores[grpId, default: 0] += w
+                grpCounts[grpId, default: 0] += 1
+            }
+            if tx.amount > 0 {
+                amtScores[tx.amount, default: 0] += w
+            }
+            if let raw = tx.description?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty {
+                let key = raw.lowercased()
+                if let existing = descScores[key] {
+                    descScores[key] = (existing.label, existing.score + w)
+                } else {
+                    descScores[key] = (raw, w) // matching is sorted newest-first
+                }
+            }
+        }
+
+        let topCategories = catScores
+            .sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
+            .prefix(3)
+            .map(\.key)
+
+        let topGroup: String? = grpScores
+            .max(by: { $0.value < $1.value })
+            .flatMap { entry in
+                let count = grpCounts[entry.key] ?? 0
+                return Double(count) / Double(matching.count) >= 0.5 ? entry.key : nil
+            }
+
+        let topAmounts = amtScores
+            .sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
+            .prefix(3)
+            .map(\.key)
+
+        let topDescriptions = descScores.values
+            .sorted { $0.score != $1.score ? $0.score > $1.score : $0.label < $1.label }
+            .prefix(3)
+            .map(\.label)
+
+        return SmartSuggestions(
+            categoryIds: Array(topCategories),
+            defaultGroupId: topGroup,
+            amounts: Array(topAmounts),
+            descriptions: Array(topDescriptions)
+        )
+    }
+
     static func recentAmounts(forPayee payeeId: String, in transactions: [Transaction], limit: Int = 3) -> [Double] {
         var seen = Set<Double>()
         var result: [Double] = []
@@ -69,6 +158,25 @@ enum TransactionHelpers {
 
         for tx in sorted where seen.insert(tx.amount).inserted {
             result.append(tx.amount)
+            if result.count >= limit { break }
+        }
+        return result
+    }
+
+    static func recentDescriptions(forPayee payeeId: String, in transactions: [Transaction], limit: Int = 3) -> [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+
+        let sorted = transactions
+            .filter { $0.payeeId == payeeId && $0.deleted == 0 }
+            .sorted { $0.transactionTimestamp > $1.transactionTimestamp }
+
+        for tx in sorted {
+            guard let raw = tx.description?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !raw.isEmpty,
+                  seen.insert(raw.lowercased()).inserted
+            else { continue }
+            result.append(raw)
             if result.count >= limit { break }
         }
         return result

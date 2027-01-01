@@ -39,6 +39,22 @@ final class TransactionHelpersTests: XCTestCase {
         XCTAssertEqual(TransactionHelpers.spendingPaceLabel(spentPercent: 25, date: day15, calendar: calendar), "Day 15/30 · under pace")
     }
 
+    func testSmartSuggestionsRanksByFrequencyAndRecency() {
+        let ref = TransactionTimestamp.parse("2026-12-20T12:00:00Z")!
+        let txs = [
+            // cat-coffee used 3x recently (score 9.0), amount 180 used 3x (score 9.0)
+            makeTx(id: "1", payeeId: "p1", amount: 180, timestamp: "2026-12-18T10:00:00Z", categoryId: "cat-coffee", groupId: "grp-daily"),
+            makeTx(id: "2", payeeId: "p1", amount: 180, timestamp: "2026-12-10T10:00:00Z", categoryId: "cat-coffee", groupId: "grp-daily"),
+            makeTx(id: "3", payeeId: "p1", amount: 180, timestamp: "2026-12-02T10:00:00Z", categoryId: "cat-coffee", groupId: "grp-daily"),
+            // cat-snacks used 1x (most recent, score 3.0), one-off trip group
+            makeTx(id: "4", payeeId: "p1", amount: 950, timestamp: "2026-12-19T10:00:00Z", categoryId: "cat-snacks", groupId: "grp-trip"),
+        ]
+        let suggestions = TransactionHelpers.smartSuggestions(forPayee: "p1", type: "Expense", in: txs, referenceDate: ref)
+        XCTAssertEqual(suggestions.categoryIds, ["cat-coffee", "cat-snacks"])
+        XCTAssertEqual(suggestions.amounts, [180, 950])
+        XCTAssertEqual(suggestions.defaultGroupId, "grp-daily") // 3/4 >= 50%
+    }
+
     private func makeTx(
         id: String,
         payeeId: String,

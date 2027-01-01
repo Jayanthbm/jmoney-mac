@@ -76,10 +76,26 @@ final class TransactionEditorViewModel {
     private(set) var isSaving = false
     private(set) var saveErrorMessage: String?
 
-    /// Recent unique amounts for the currently selected payee (powers 1-tap chips).
+    private var activeSuggestions: TransactionHelpers.SmartSuggestions {
+        guard let payeeId = selectedPayeeId, !payeeId.isEmpty else { return .empty }
+        return TransactionHelpers.smartSuggestions(forPayee: payeeId, type: type, in: recentTransactions)
+    }
+
+    /// Up to 3 frequency×recency-ranked categories when the payee spans multiple categories.
+    var suggestedCategories: [Category] {
+        let ids = activeSuggestions.categoryIds
+        guard ids.count >= 2 else { return [] }
+        return ids.compactMap { id in lookups.categories.first { $0.id == id } }
+    }
+
+    /// Top 3 frequency×recency-ranked amounts for the currently selected payee.
     var recentAmountsForSelectedPayee: [Double] {
-        guard let payeeId = selectedPayeeId, !payeeId.isEmpty else { return [] }
-        return TransactionHelpers.recentAmounts(forPayee: payeeId, in: recentTransactions, limit: 3)
+        activeSuggestions.amounts
+    }
+
+    /// Top 3 frequency×recency-ranked descriptions for the currently selected payee.
+    var recentDescriptionsForSelectedPayee: [String] {
+        activeSuggestions.descriptions
     }
 
     /// Subtle warning when an identical amount + payee + type was saved within 5 minutes.
@@ -174,12 +190,18 @@ final class TransactionEditorViewModel {
     func select(payeeId: String?) {
         selectedPayeeId = payeeId
         guard !isEditing, template == nil, let payeeId, !payeeId.isEmpty else { return }
-        let defaults = TransactionHelpers.smartDefaults(forPayee: payeeId, in: recentTransactions)
-        if let catId = defaults.categoryId, lookups.categories.contains(where: { $0.id == catId }) {
+        let suggestions = TransactionHelpers.smartSuggestions(
+            forPayee: payeeId,
+            type: type,
+            in: recentTransactions
+        )
+        if let catId = suggestions.categoryIds.first,
+           lookups.categories.contains(where: { $0.id == catId }) {
             selectedCategoryId = catId
             validation.errors[.categoryId] = nil
         }
-        if let grpId = defaults.groupId, lookups.groups.contains(where: { $0.id == grpId }) {
+        if let grpId = suggestions.defaultGroupId,
+           lookups.groups.contains(where: { $0.id == grpId }) {
             selectedGroupId = grpId
         }
     }
