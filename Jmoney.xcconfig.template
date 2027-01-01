@@ -1,0 +1,6 @@
+# Jmoney Supabase Configuration Template
+# Copy to a local gitignored config file and NEVER commit real keys.
+# NOTE: `https:/$()/` prevents `.xcconfig` from treating `//` as a comment.
+
+JMONEY_SUPABASE_URL =
+JMONEY_SUPABASE_ANON_KEY =

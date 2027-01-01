@@ -58,9 +58,9 @@ struct AmountCalculatorPopover: View {
             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 
             // Keypad
-            VStack(spacing: 6) {
+            Grid(horizontalSpacing: 6, verticalSpacing: 6) {
                 ForEach(Self.rows, id: \.self) { row in
-                    HStack(spacing: 6) {
+                    GridRow {
                         ForEach(row, id: \.self) { key in
                             keyButton(key)
                         }
@@ -86,7 +86,7 @@ struct AmountCalculatorPopover: View {
     }
 
     private func keyButton(_ key: String) -> some View {
-        let isOperator = key.count == 1 && AmountCalculator.operators.contains(key.first!)
+        let isOperator = key.count == 1 && (key.first.map { AmountCalculator.operators.contains($0) } ?? false)
         let isAction = key == "C" || key == "⌫"
         let isEquals = key == "="
         let isZero = key == "0"
@@ -101,8 +101,22 @@ struct AmountCalculatorPopover: View {
         }
         .buttonStyle(.bordered)
         .tint(isEquals ? .accentColor : (isOperator ? .orange : (isAction ? .secondary : nil)))
-        .frame(maxWidth: isZero ? .infinity : nil)
         .gridCellColumns(isZero ? 2 : 1)
+        .accessibilityLabel(accessibilityLabel(for: key))
+    }
+
+    private func accessibilityLabel(for key: String) -> String {
+        switch key {
+        case "C": return "Clear"
+        case "⌫": return "Backspace"
+        case "÷": return "Divide"
+        case "×": return "Multiply"
+        case "+": return "Add"
+        case "-": return "Subtract"
+        case "=": return "Equals"
+        case ".": return "Decimal point"
+        default: return key
+        }
     }
 
     private func handlePress(_ key: String) {

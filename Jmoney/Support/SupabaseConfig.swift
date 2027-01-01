@@ -59,7 +59,12 @@ struct SupabaseConfig: Equatable, Sendable {
         let url = urlString?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let key = anonKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !url.isEmpty, !key.isEmpty else { return .failure(.notConfigured) }
-        guard let parsed = URL(string: url), parsed.scheme != nil, parsed.host != nil else {
+        guard let parsed = URL(string: url),
+              let scheme = parsed.scheme?.lowercased(),
+              let host = parsed.host?.lowercased(),
+              !host.isEmpty,
+              scheme == "https" || (scheme == "http" && (host == "localhost" || host == "127.0.0.1"))
+        else {
             return .failure(.invalidURL(url))
         }
         return .success(SupabaseConfig(url: parsed, anonKey: key))

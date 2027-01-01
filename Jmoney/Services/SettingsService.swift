@@ -22,7 +22,7 @@ enum SettingsService {
         "transaction_groups",
     ]
 
-    /// `resetAppData` — deletes all rows for the user from the six tables above.
+    /// `resetAppData` — deletes all rows for the user from the seven tables above.
     ///
     /// The source wraps this in an explicit `BEGIN`/`COMMIT`/`ROLLBACK`, so it
     /// rolls back as a unit. Here that comes from the caller: run this inside

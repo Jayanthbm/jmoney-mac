@@ -24,12 +24,23 @@ struct SupabaseSyncBackend: SyncBackend {
     // MARK: - Reads
 
     func fetchAll(table: String, userId: String) async throws -> [RemoteRecord] {
-        try await client
-            .from(table)
-            .select()
-            .eq("user_id", value: userId)
-            .execute()
-            .value
+        let pageSize = 1000
+        var offset = 0
+        var all: [RemoteRecord] = []
+        while true {
+            let page: [RemoteRecord] = try await client
+                .from(table)
+                .select()
+                .eq("user_id", value: userId)
+                .range(from: offset, to: offset + pageSize - 1)
+                .execute()
+                .value
+            if page.isEmpty { break }
+            all.append(contentsOf: page)
+            if page.count < pageSize { break }
+            offset += pageSize
+        }
+        return all
     }
 
     func fetchTransactions(

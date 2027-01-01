@@ -210,6 +210,25 @@ struct TransactionsView: View {
     private func rowMenu(for transaction: Transaction) -> some View {
         Button("Edit…") { appState.editTransaction(transaction) }
 
+        Button("Duplicate…") {
+            let clone = QuickTransaction(
+                id: "clone-\(transaction.id)",
+                name: transaction.categoryName ?? "Duplicate",
+                type: transaction.type,
+                amount: transaction.amount,
+                categoryId: transaction.categoryId,
+                payeeId: transaction.payeeId,
+                description: transaction.description,
+                userId: transaction.userId,
+                productLink: transaction.productLink,
+                priority: 0,
+                identifier: nil,
+                syncStatus: 1,
+                deleted: 0
+            )
+            appState.beginTransaction(from: clone)
+        }
+
         Divider()
 
         Button("Filter by Category") {

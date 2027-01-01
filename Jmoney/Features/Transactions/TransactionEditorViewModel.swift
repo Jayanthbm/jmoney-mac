@@ -71,9 +71,30 @@ final class TransactionEditorViewModel {
     }
 
     private(set) var lookups = TransactionService.Lookups.empty
+    private(set) var recentTransactions: [Transaction] = []
     private(set) var validation = Validators.Result()
     private(set) var isSaving = false
     private(set) var saveErrorMessage: String?
+
+    /// Recent unique amounts for the currently selected payee (powers 1-tap chips).
+    var recentAmountsForSelectedPayee: [Double] {
+        guard let payeeId = selectedPayeeId, !payeeId.isEmpty else { return [] }
+        return TransactionHelpers.recentAmounts(forPayee: payeeId, in: recentTransactions, limit: 3)
+    }
+
+    /// Subtle warning when an identical amount + payee + type was saved within 5 minutes.
+    var duplicateWarning: String? {
+        guard let amount = Double(amountText.trimmingCharacters(in: .whitespaces)), amount > 0 else { return nil }
+        guard let match = TransactionHelpers.findRecentDuplicate(
+            in: recentTransactions,
+            excludingId: mode.existing?.id,
+            payeeId: selectedPayeeId,
+            amount: amount,
+            type: type,
+            referenceDate: date
+        ) else { return nil }
+        return "Possible duplicate: \(AppFormat.currency(match.amount)) was already logged within 5 min."
+    }
 
     init(mode: Mode = .new, template: QuickTransaction? = nil) {
         self.mode = mode
@@ -150,7 +171,18 @@ final class TransactionEditorViewModel {
         validation.errors[.categoryId] = nil
     }
 
-    func select(payeeId: String?) { selectedPayeeId = payeeId }
+    func select(payeeId: String?) {
+        selectedPayeeId = payeeId
+        guard !isEditing, template == nil, let payeeId, !payeeId.isEmpty else { return }
+        let defaults = TransactionHelpers.smartDefaults(forPayee: payeeId, in: recentTransactions)
+        if let catId = defaults.categoryId, lookups.categories.contains(where: { $0.id == catId }) {
+            selectedCategoryId = catId
+            validation.errors[.categoryId] = nil
+        }
+        if let grpId = defaults.groupId, lookups.groups.contains(where: { $0.id == grpId }) {
+            selectedGroupId = grpId
+        }
+    }
     func select(groupId: String?) { selectedGroupId = groupId }
 
     // MARK: Location mutations (the source's handlers)
@@ -243,9 +275,17 @@ final class TransactionEditorViewModel {
     func load(pool: DatabasePool?, userId: String?) async {
         guard let pool, let userId else { return }
         do {
-            lookups = try await pool.read { db in
-                try TransactionService.lookups(userId: userId, in: db)
+            let loaded = try await pool.read { db in
+                let lu = try TransactionService.lookups(userId: userId, in: db)
+                let recent = try Transaction.fetchAll(
+                    db,
+                    sql: "SELECT * FROM transactions WHERE user_id = ? AND deleted = 0 ORDER BY transaction_timestamp DESC LIMIT 300",
+                    arguments: [userId]
+                )
+                return (lu, recent)
             }
+            lookups = loaded.0
+            recentTransactions = loaded.1
         } catch {
             saveErrorMessage = error.localizedDescription
             return

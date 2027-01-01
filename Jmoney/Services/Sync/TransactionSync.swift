@@ -229,16 +229,12 @@ enum TransactionSync {
             lastTid = try await writer.read { try SyncRowWriter.maxTransactionTid(userId: userId, in: $0) }
         } else {
             lastTid = 0
-            try await writer.write { db in
-                try db.execute(
-                    sql: "DELETE FROM transactions WHERE user_id = ?",
-                    arguments: [userId]
-                )
-            }
         }
 
+        // Fetch all remote pages before mutating local data so a network failure
+        // can never wipe the local ledger.
         var offset = 0
-        var total = 0
+        var fetchedRows: [RemoteRecord] = []
         while true {
             let rows = try await backend.fetchTransactions(
                 userId: userId,
@@ -246,21 +242,36 @@ enum TransactionSync {
                 range: offset...(offset + chunkSize - 1)
             )
             if rows.isEmpty { break }
-
-            try await writer.write { db in
-                for raw in rows {
-                    let row = denormalized(from: raw)
-                    var record = transaction(from: row, userId: userId)
-                    try record.insert(db, onConflict: .replace)
-                }
-            }
-            total += rows.count
+            fetchedRows.append(contentsOf: rows)
+            if rows.count < chunkSize { break }
             offset += chunkSize
+        }
+
+        try await writer.write { db in
+            let pendingIds = Set(
+                try String.fetchAll(
+                    db,
+                    sql: "SELECT id FROM transactions WHERE user_id = ? AND sync_status = 1",
+                    arguments: [userId]
+                )
+            )
+            if !isPartial {
+                try db.execute(
+                    sql: "DELETE FROM transactions WHERE user_id = ? AND sync_status = 0",
+                    arguments: [userId]
+                )
+            }
+            for raw in fetchedRows {
+                let row = denormalized(from: raw)
+                if let id = row.string("id"), pendingIds.contains(id) { continue }
+                var record = transaction(from: row, userId: userId)
+                try record.insert(db, onConflict: .replace)
+            }
         }
 
         SyncPreference.saveLastSync(
             entity: .transactions, userId: userId, at: now, defaults: defaults
         )
-        return total
+        return fetchedRows.count
     }
 }

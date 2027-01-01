@@ -928,8 +928,8 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(
             backend.fetchedTables,
             [
-                RemoteTable.goals, RemoteTable.budgets, RemoteTable.categories,
-                RemoteTable.payees, RemoteTable.quickTransactions,
+                RemoteTable.goals, RemoteTable.goalContributions, RemoteTable.budgets,
+                RemoteTable.categories, RemoteTable.payees, RemoteTable.quickTransactions,
                 RemoteTable.transactionGroups,
             ]
         )

@@ -138,10 +138,26 @@ struct GoalRow: View {
                 .font(.caption.weight(.heavy))
                 .foregroundStyle(accent)
                 .monospacedDigit()
+            if let milestone = milestoneLabel(for: info.percentage) {
+                Text(milestone)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(info.isComplete ? .green : .secondary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(accent.opacity(0.12), in: Capsule())
+            }
             Spacer(minLength: 8)
             Text("\(AppFormat.currency(info.remaining)) left")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
         }
+    }
+
+    private func milestoneLabel(for percentage: Int) -> String? {
+        if percentage >= 100 { return "100% 🎉" }
+        if percentage >= 75 { return "75% milestone" }
+        if percentage >= 50 { return "50% milestone" }
+        if percentage >= 25 { return "25% milestone" }
+        return nil
     }
 }

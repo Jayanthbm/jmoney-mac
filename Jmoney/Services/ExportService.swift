@@ -146,6 +146,10 @@ enum ExportService {
                     db, sql: "SELECT * FROM goals WHERE user_id = ? ORDER BY name",
                     arguments: [userId]
                 ),
+                "goal_contributions": try fetchJSONRows(
+                    db, sql: "SELECT * FROM goal_contributions WHERE user_id = ? ORDER BY date, created_at",
+                    arguments: [userId]
+                ),
                 "budgets": try fetchJSONRows(
                     db, sql: "SELECT * FROM budgets WHERE user_id = ? ORDER BY name",
                     arguments: [userId]

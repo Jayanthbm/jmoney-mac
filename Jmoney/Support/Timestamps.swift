@@ -106,7 +106,7 @@ enum TransactionTimestamp {
 
     // MARK: - Parsing (mirrors JavaScript `new Date(string)`)
 
-    private static func parse(_ timestamp: String) -> Date? {
+    static func parse(_ timestamp: String) -> Date? {
         var candidate = timestamp
 
         // ECMAScript's date-time format accepts a lowercase separator `t` and

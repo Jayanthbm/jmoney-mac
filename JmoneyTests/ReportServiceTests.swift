@@ -301,18 +301,6 @@ final class ReportServiceTests: XCTestCase {
         XCTAssertEqual(rows.first?.value, 1500)
     }
 
-    func testTheYearlyGroupSummarySpansTheWholeYear() throws {
-        let dbQueue = try makeSeededDatabase()
-        let rows = try dbQueue.read { db in
-            try ReportService.yearlySummaryByGroup(
-                userId: self.user, type: "Expense", year: "2026", in: db
-            )
-        }
-
-        XCTAssertEqual(rows.map(\.groupName), ["Essentials", "Treats"])
-        XCTAssertEqual(rows.first?.value, 1000 + 500 + 800)
-    }
-
     func testTheGroupCategoriesAreFetchedPerGroup() throws {
         let dbQueue = try makeSeededDatabase()
         let rows = try dbQueue.read { db in

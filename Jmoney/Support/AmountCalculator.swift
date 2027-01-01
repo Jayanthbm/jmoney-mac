@@ -54,14 +54,24 @@ enum AmountCalculator {
         }
         guard !tokens.isEmpty else { return nil }
 
-        // Handle leading unary minus.
-        if case .op(let firstOp) = tokens[0] {
-            if firstOp == "-", tokens.count >= 2, case .number(let n) = tokens[1] {
-                tokens.replaceSubrange(0...1, with: [.number(-n)])
-            } else {
-                return nil
+        // Handle leading unary minus and unary minus after binary operators (e.g. 5 * -2).
+        var normalizedTokens: [Token] = []
+        var idx = 0
+        while idx < tokens.count {
+            if case .op("-") = tokens[idx],
+               (idx == 0 || { if case .op = tokens[idx - 1] { return true }; return false }()),
+               idx + 1 < tokens.count,
+               case .number(let n) = tokens[idx + 1] {
+                normalizedTokens.append(.number(-n))
+                idx += 2
+                continue
             }
+            normalizedTokens.append(tokens[idx])
+            idx += 1
         }
+        tokens = normalizedTokens
+        guard !tokens.isEmpty else { return nil }
+        if case .op = tokens[0] { return nil }
 
         // Pass 1: * and /
         var pass1: [Token] = [tokens[0]]
@@ -116,7 +126,10 @@ enum AmountCalculator {
         case "⌫":
             return expression.isEmpty ? "" : String(expression.dropLast())
         case ".":
-            let segments = expression.split(whereSeparator: { operators.contains($0) })
+            let segments = expression.split(
+                omittingEmptySubsequences: false,
+                whereSeparator: { operators.contains($0) }
+            )
             let currentSegment = segments.last.map(String.init) ?? ""
             if currentSegment.contains(".") { return expression }
             if expression.isEmpty || (expression.last.map { operators.contains($0) } ?? false) {

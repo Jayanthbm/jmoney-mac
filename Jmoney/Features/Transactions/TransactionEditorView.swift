@@ -134,6 +134,27 @@ struct TransactionEditorView: View {
                 if let message = viewModel.amountError {
                     fieldError(message)
                 }
+                if !viewModel.recentAmountsForSelectedPayee.isEmpty {
+                    HStack(spacing: 6) {
+                        Text("Recent:")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        ForEach(viewModel.recentAmountsForSelectedPayee, id: \.self) { recent in
+                            Button(AppFormat.currency(recent)) {
+                                viewModel.amountText = recent == recent.rounded()
+                                    ? String(Int(recent))
+                                    : String(recent)
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.mini)
+                        }
+                    }
+                }
+                if let warning = viewModel.duplicateWarning {
+                    Label(warning, systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
 
                 TextField("Description", text: $viewModel.descriptionText)
                 if let message = viewModel.descriptionError {

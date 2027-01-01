@@ -94,6 +94,10 @@ struct RootView: View {
             guard let request else { return }
             Task { await runEntitySync(request.entity) }
         }
+        .onChange(of: appState.entityPushRequest) { _, request in
+            guard let request else { return }
+            Task { await runEntityPush(request) }
+        }
         .onChange(of: sessionStore.userId) { _, userId in
             appState.refreshLastSync(userId: userId)
         }
@@ -142,8 +146,23 @@ struct RootView: View {
     @MainActor
     private func runFullSync() async {
         guard let (userId, pool) = syncContext() else { return }
+        database.createPreSyncBackup()
         let outcome = await syncService.runFullSync(userId: userId, writer: pool)
         finish(outcome, userId: userId)
+        if case .completed = outcome {
+            await indexRecentTransactionsForSpotlight(pool: pool, userId: userId)
+        }
+    }
+
+    private func indexRecentTransactionsForSpotlight(pool: DatabasePool, userId: String) async {
+        guard let recent = try? await pool.read({ db in
+            try Transaction.fetchAll(
+                db,
+                sql: "SELECT * FROM transactions WHERE user_id = ? AND deleted = 0 ORDER BY transaction_timestamp DESC LIMIT 200",
+                arguments: [userId]
+            )
+        }) else { return }
+        SpotlightService.index(transactions: recent)
     }
 
     /// `syncTransactions(userId, isPartial)` — the dashboard refresh button and the
@@ -212,6 +231,9 @@ struct RootView: View {
 
     @MainActor
     private func finish(_ outcome: SyncService.Outcome, userId: String, entity: SyncEntity? = nil) {
+        if case .alreadyRunning = outcome {
+            return
+        }
         appState.isSyncing = false
         switch outcome {
         case .completed:

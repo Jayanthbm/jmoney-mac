@@ -894,31 +894,6 @@ enum ReportService {
         )
     }
 
-    /// `getReportYearlySummaryByGroup` — no index entry reaches this
-    /// (`yearlyGroup` has no screen in the RN app); ported and tested so the
-    /// service is a complete mirror of the source's switch.
-    static func yearlySummaryByGroup(
-        userId: String,
-        type: String,
-        year: String,
-        in db: Database
-    ) throws -> [ReportItem] {
-        try groupRows(
-            db,
-            sql: """
-                SELECT group_id, group_name, SUM(amount) as amount
-                FROM transactions
-                WHERE user_id = ? AND deleted = 0 AND type = ?
-                  AND strftime('%Y', date) = ?
-                  AND group_id IS NOT NULL AND group_id != 'null'
-                  AND group_id != 'undefined' AND group_id != ''
-                GROUP BY group_name
-                ORDER BY amount DESC
-                """,
-            arguments: [userId, type, year]
-        )
-    }
-
     /// `getReportGroupsOverview` — all time, ordered by the group's own priority
     /// (`COALESCE(g.priority, 9999)`) rather than by amount. `sortReportData`'s
     /// priority override exists for exactly this report.

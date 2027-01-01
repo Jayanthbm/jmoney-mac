@@ -7,6 +7,7 @@ import SwiftUI
 /// `AppFormat.currency`, which drops the sign; a negative balance is conveyed by
 /// colour alone.
 struct NetWorthCard: View {
+    @Environment(PrivacyStore.self) private var privacy
     let netWorth: Double
     var isLoading = false
 
@@ -15,10 +16,10 @@ struct NetWorthCard: View {
             title: "Net Worth",
             systemImage: "star.circle",
             isLoading: isLoading,
-            accessibilityLabel: "Net worth. All time balance \(AppFormat.currency(netWorth))\(netWorth < 0 ? ", negative" : "")."
+            accessibilityLabel: "Net worth. All time balance \(privacy.isEnabled ? "hidden" : AppFormat.currency(netWorth))\(netWorth < 0 ? ", negative" : "")."
         ) {
             VStack(spacing: 4) {
-                Text(AppFormat.currency(netWorth))
+                Text(privacy.mask(AppFormat.currency(netWorth)))
                     .font(.system(size: 30, weight: .bold))
                     .foregroundStyle(netWorth >= 0 ? Color.green : Color.red)
                     .monospacedDigit()

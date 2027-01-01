@@ -10,6 +10,7 @@ struct DashboardView: View {
     @Environment(AppState.self) private var appState
     @Environment(SessionStore.self) private var sessionStore
     @Environment(DatabaseService.self) private var database
+    @Environment(PrivacyStore.self) private var privacy
 
     @State private var viewModel = DashboardViewModel()
     @State private var showTodaysActivity = false
@@ -72,6 +73,17 @@ struct DashboardView: View {
         }
         .navigationTitle("Dashboard")
         .toolbar {
+            ToolbarItem {
+                Button {
+                    privacy.toggle()
+                } label: {
+                    Label(
+                        privacy.isEnabled ? "Show Amounts" : "Hide Amounts",
+                        systemImage: privacy.isEnabled ? "eye.slash" : "eye"
+                    )
+                }
+                .help(privacy.isEnabled ? "Show currency amounts" : "Hide currency amounts (Privacy Mode)")
+            }
             ToolbarItem {
                 Button {
                     // The RN header's sync button: `syncTransactions(userId, true)`

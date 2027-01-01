@@ -158,12 +158,12 @@ final class SessionStoreTests: XCTestCase {
 
         store.signOut()
 
-        // The state clears synchronously; the remote call happens off to the side.
+        // State clears once auth.signOut() finishes so a Keychain failure never
+        // signs the user out only to silently restore them on next launch.
+        await waitUntil { !store.isAuthenticated && auth.signOutCount == 1 }
         XCTAssertFalse(store.isAuthenticated)
         XCTAssertNil(store.userId)
         XCTAssertNil(store.userEmail)
-
-        await waitUntil { auth.signOutCount == 1 }
         XCTAssertEqual(auth.signOutCount, 1)
     }
 

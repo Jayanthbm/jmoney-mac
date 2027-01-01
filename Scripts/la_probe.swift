@@ -35,8 +35,6 @@ func run(_ policy: LAPolicy, label: String) async {
     }
 }
 
-let semaphore = DispatchSemaphore(value: 0)
-
 Task { @MainActor in
     await run(.deviceOwnerAuthenticationWithBiometrics, label: "Biometrics only (enable flow)")
     print()

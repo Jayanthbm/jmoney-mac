@@ -77,17 +77,29 @@ final class SessionStore {
     private func withRestoreTimeout(
         _ operation: @escaping @Sendable () async -> AuthUser?
     ) async -> AuthUser? {
-        await withTaskGroup(of: AuthUser?.self) { group in
-            group.addTask { await operation() }
-            group.addTask { [restoreTimeout] in
-                try? await Task.sleep(for: restoreTimeout)
-                return nil
+        let gate = RestoreGate()
+        return await withCheckedContinuation { continuation in
+            Task {
+                let user = await operation()
+                if await gate.tryFinish() {
+                    continuation.resume(returning: user)
+                }
             }
-            // Whichever finishes first wins; the timeout yields `nil`, i.e.
-            // "signed out", which is the source's forced-loading-off state.
-            let first = await group.next() ?? nil
-            group.cancelAll()
-            return first
+            Task { [restoreTimeout] in
+                try? await Task.sleep(for: restoreTimeout)
+                if await gate.tryFinish() {
+                    continuation.resume(returning: nil)
+                }
+            }
+        }
+    }
+
+    private actor RestoreGate {
+        private var finished = false
+        func tryFinish() -> Bool {
+            if finished { return false }
+            finished = true
+            return true
         }
     }
 
@@ -115,9 +127,15 @@ final class SessionStore {
     /// source: signing out is not a data reset.
     func signOut() {
         Task { [auth] in
-            try? await auth.signOut()
+            do {
+                try await auth.signOut()
+                SpotlightService.clearIndex()
+                apply(nil)
+                errorMessage = nil
+            } catch {
+                errorMessage = (error as? AuthError)?.errorDescription ?? error.localizedDescription
+            }
         }
-        apply(nil)
     }
 
     private func apply(_ user: AuthUser?) {

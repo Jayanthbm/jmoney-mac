@@ -52,7 +52,6 @@ final class CommandsTests: XCTestCase {
     ///   so Edit > Find… cannot shadow a text-editing default.
     func testPlainCommandKeysRespectTheStandardSet() {
         let standard: Set<KeyEquivalent> = ["x", "c", "v", "a", "z", "o", "p", "s", "q", "w", "m", "t"]
-        let deliberate: Set<KeyEquivalent> = ["n", "e", "f"]
         let violations = AppCommands.menuAuditTable
             .filter { $0.modifiers == .command && standard.contains($0.key) }
             .map(\.title)

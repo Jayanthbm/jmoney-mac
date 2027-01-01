@@ -91,7 +91,7 @@ enum CSV {
     /// which build rows against the export header.
     static func escape(_ field: String) -> String {
         guard field.contains(",") || field.contains("\"")
-            || field.contains("\n") || field.contains("\r")
+            || field.contains("\n") || field.contains("\r") || field.contains("\r\n")
         else { return field }
         return "\"" + field.replacingOccurrences(of: "\"", with: "\"\"") + "\""
     }

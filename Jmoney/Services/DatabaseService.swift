@@ -49,6 +49,31 @@ final class DatabaseService {
             .appendingPathComponent(databaseFileName)
     }
 
+    /// Rolling local snapshot (`last-good.db`) saved before full sync or reset.
+    static func backupDatabaseURL() -> URL {
+        defaultDatabaseURL()
+            .deletingLastPathComponent()
+            .appendingPathComponent("last-good.db")
+    }
+
+    /// Writes a consistent rolling backup of the local database via SQLite backup API.
+    @discardableResult
+    func createPreSyncBackup() -> URL? {
+        guard let pool else { return nil }
+        let destinationURL = Self.backupDatabaseURL()
+        do {
+            let tempURL = destinationURL.appendingPathExtension("tmp")
+            try? FileManager.default.removeItem(at: tempURL)
+            let destination = try DatabaseQueue(path: tempURL.path)
+            try pool.backup(to: destination)
+            try? FileManager.default.removeItem(at: destinationURL)
+            try FileManager.default.moveItem(at: tempURL, to: destinationURL)
+            return destinationURL
+        } catch {
+            return nil
+        }
+    }
+
     /// Migration chain. v1 = the schema above; later migrations append.
     static var migrator: DatabaseMigrator {
         var migrator = DatabaseMigrator()

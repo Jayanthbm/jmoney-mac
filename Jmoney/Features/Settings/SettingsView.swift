@@ -22,6 +22,7 @@ struct SettingsView: View {
 
     @State private var viewModel = SettingsViewModel()
     @State private var showReminderChooser = false
+    @State private var showSyncHealth = false
     @State private var confirmSignOut = false
     @State private var confirmReset = false
 
@@ -45,6 +46,9 @@ struct SettingsView: View {
             ReminderChooserSheet(current: viewModel.reminder) { choice in
                 Task { await viewModel.selectReminder(choice) }
             }
+        }
+        .sheet(isPresented: $showSyncHealth) {
+            SyncHealthSheet()
         }
         .alert("Sign Out", isPresented: $confirmSignOut) {
             Button("Yes, Sign Out", role: .destructive) { sessionStore.signOut() }
@@ -162,6 +166,15 @@ struct SettingsView: View {
             ) {
                 viewModel.refreshLastSync(userId: sessionStore.userId)
                 appState.requestSync()
+            }
+
+            SettingsRow(
+                systemImage: "heart.text.square",
+                title: "Sync Health & Backup",
+                detail: "Pending uploads and rolling local backup",
+                tone: .normal
+            ) {
+                showSyncHealth = true
             }
 
             SettingsRow(

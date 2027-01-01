@@ -6,6 +6,7 @@ import SwiftUI
 ///
 /// Mirrors `DashboardSummaryCard.tsx`.
 struct SummaryCard: View {
+    @Environment(PrivacyStore.self) private var privacy
     let title: String
     let subtitle: String
     let income: Double
@@ -74,7 +75,7 @@ struct SummaryCard: View {
                     .foregroundStyle(.secondary)
                 trend(current: value, previous: previous, isIncome: isIncome)
             }
-            Text(AppFormat.currency(value))
+            Text(privacy.mask(AppFormat.currency(value)))
                 .font(.title3.weight(.bold))
                 .foregroundStyle(valueColor)
                 .monospacedDigit()

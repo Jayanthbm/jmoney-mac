@@ -16,6 +16,7 @@ final class DashboardViewRenderingTests: XCTestCase {
             .environment(AppState())
             .environment(SessionStore())
             .environment(DatabaseService())
+            .environment(PrivacyStore())
             .frame(width: 900, height: 700)
 
         let renderer = ImageRenderer(content: view)

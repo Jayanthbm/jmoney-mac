@@ -12,6 +12,10 @@ enum LocationService {
     /// `Location.requestForegroundPermissionsAsync()`. An already-granted status
     /// short-circuits; otherwise the system prompt is shown. A denial (or a
     /// system that never answers) is `false`, like the source's non-granted branch.
+    /// Strong references to active managers/delegates until their continuations complete.
+    private static var activePermissionRequest: (manager: CLLocationManager, delegate: PermissionDelegate)?
+    private static var activeFixRequest: (manager: CLLocationManager, delegate: FixDelegate)?
+
     static func requestPermission() async -> Bool {
         let manager = CLLocationManager()
         switch manager.authorizationStatus {
@@ -26,13 +30,14 @@ enum LocationService {
         }
         return await withCheckedContinuation { continuation in
             let delegate = PermissionDelegate { granted in
+                Task { @MainActor in
+                    activePermissionRequest = nil
+                }
                 continuation.resume(returning: granted)
             }
+            activePermissionRequest = (manager, delegate)
             manager.delegate = delegate
             manager.requestWhenInUseAuthorization()
-            // Safety net: if the system never calls back (Location Services
-            // disabled before the prompt), don't hang the editor. Treated as a
-            // denial, like the source's non-granted branch.
             DispatchQueue.main.asyncAfter(deadline: .now() + 15) {
                 delegate.finish(with: false)
             }
@@ -49,17 +54,28 @@ enum LocationService {
         )
     }
 
-    /// One `getCurrentPositionAsync({ accuracy })` rung; the ladder's per-rung
-    /// timeout is applied by `captureBestFix`.
-    static func currentLocation(accuracy: CLLocationAccuracy) async -> LocationGate.Fix? {
+    /// One `getCurrentPositionAsync({ accuracy })` rung with an internal timeout
+    /// so the delegate always cleans up and never leaks the continuation.
+    static func currentLocation(
+        accuracy: CLLocationAccuracy,
+        timeout: TimeInterval = 10
+    ) async -> LocationGate.Fix? {
         let manager = CLLocationManager()
         manager.desiredAccuracy = accuracy
         return await withCheckedContinuation { continuation in
             let delegate = FixDelegate { fix in
+                Task { @MainActor in
+                    activeFixRequest = nil
+                }
                 continuation.resume(returning: fix)
             }
+            activeFixRequest = (manager, delegate)
             manager.delegate = delegate
             manager.requestLocation()
+            DispatchQueue.main.asyncAfter(deadline: .now() + timeout) {
+                manager.stopUpdatingLocation()
+                delegate.finish(with: nil)
+            }
         }
     }
 
@@ -80,11 +96,12 @@ enum LocationService {
         // Phase 1: the immediate last-known fallback.
         let lastKnownFix = lastKnown()
 
-        // Phase 2: the ladder — each rung raced against its timeout.
+        // Phase 2: the ladder — each rung bounded by its own timeout.
         for rung in LocationGate.ladder {
-            if let fix = await withTimeout(seconds: rung.timeout, operation: {
-                await LocationService.currentLocation(accuracy: rung.accuracy)
-            }) {
+            if let fix = await LocationService.currentLocation(
+                accuracy: rung.accuracy,
+                timeout: rung.timeout
+            ) {
                 return .fix(fix)
             }
         }
@@ -101,22 +118,6 @@ enum LocationService {
     static func captureBestFix() async -> LocationGate.Fix? {
         if case .fix(let fix) = await captureOutcome() { return fix }
         return nil
-    }
-
-    private static func withTimeout(
-        seconds: TimeInterval,
-        operation: @escaping () async -> LocationGate.Fix?
-    ) async -> LocationGate.Fix? {
-        await withTaskGroup(of: LocationGate.Fix?.self) { group in
-            group.addTask { await operation() }
-            group.addTask {
-                try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
-                return nil
-            }
-            let first = await group.next() ?? nil
-            group.cancelAll()
-            return first
-        }
     }
 
     // MARK: - Delegates
@@ -159,15 +160,18 @@ enum LocationService {
             self.onFix = onFix
         }
 
-        func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        func finish(with fix: LocationGate.Fix?) {
             guard !finished else { return }
+            finished = true
+            onFix(fix)
+        }
+
+        func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
             guard let location = locations.last else {
-                finished = true
-                onFix(nil)
+                finish(with: nil)
                 return
             }
-            finished = true
-            onFix(LocationGate.Fix(
+            finish(with: LocationGate.Fix(
                 latitude: location.coordinate.latitude,
                 longitude: location.coordinate.longitude,
                 source: .current
@@ -175,9 +179,7 @@ enum LocationService {
         }
 
         func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-            guard !finished else { return }
-            finished = true
-            onFix(nil)
+            finish(with: nil)
         }
     }
 }

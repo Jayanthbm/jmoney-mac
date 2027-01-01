@@ -283,7 +283,7 @@ final class ImportExportTests: XCTestCase {
         XCTAssertEqual(
             Set(tables.keys),
             [
-                "transactions", "goals", "budgets", "categories",
+                "transactions", "goals", "goal_contributions", "budgets", "categories",
                 "payees", "quick_transactions", "transaction_groups",
             ]
         )

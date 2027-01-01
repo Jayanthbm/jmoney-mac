@@ -5,6 +5,7 @@ import SwiftUI
 ///
 /// Mirrors `DashboardDailyLimit.tsx` (the card itself is tappable there too).
 struct DailyLimitCard: View {
+    @Environment(PrivacyStore.self) private var privacy
     let dailyLimit: DashboardService.DailyLimit
     var isLoading = false
     let onOpen: () -> Void
@@ -31,13 +32,13 @@ struct DailyLimitCard: View {
                 VStack(alignment: .leading, spacing: 12) {
                     DashboardStat(
                         label: "REMAINING",
-                        value: AppFormat.currency(dailyLimit.remainingToday),
+                        value: privacy.mask(AppFormat.currency(dailyLimit.remainingToday)),
                         valueColor: progressColor,
                         valueFont: .title2.weight(.heavy)
                     )
                     DashboardStat(
                         label: "SPENT TODAY",
-                        value: AppFormat.currency(dailyLimit.spentToday)
+                        value: privacy.mask(AppFormat.currency(dailyLimit.spentToday))
                     )
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

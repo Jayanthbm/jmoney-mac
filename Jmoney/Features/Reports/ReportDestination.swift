@@ -9,12 +9,6 @@ import SwiftUI
 /// `ReportSelectors` props (which reports show a type toggle, a month, a
 /// comparison column, a search field) gathered in one place instead of being
 /// repeated across eleven near-identical screens.
-///
-/// `yearlyGroup` is deliberately absent: `fetchReportData` and
-/// `handleReportDrillDown` handle it, and `getReportYearlySummaryByGroup` is
-/// ported by `ReportService`, but no entry in the RN index reaches it — there is
-/// no `app/reports/yearly-group.tsx`. Its behaviour is covered by the service
-/// tests rather than left as dead UI.
 enum ReportDestination: String, Identifiable, CaseIterable {
     case groups
     case monthlyLivingCosts

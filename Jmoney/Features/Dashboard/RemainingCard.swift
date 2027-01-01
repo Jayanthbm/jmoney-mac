@@ -7,6 +7,7 @@ import SwiftUI
 /// absolute value (direction is conveyed by the title and colour), and the
 /// percentage label is not clamped even though the bar is.
 struct RemainingCard: View {
+    @Environment(PrivacyStore.self) private var privacy
     let month: DashboardService.SummaryPair
     var isLoading = false
 
@@ -28,16 +29,17 @@ struct RemainingCard: View {
             accessibilityLabel: "\(isOverspent ? "Extra spent" : "Remaining for period") \(AppFormat.currency(abs(remaining))). \(Int(spentPercent.rounded())) percent spent."
         ) {
             VStack(alignment: .leading, spacing: 12) {
-                Text(AppFormat.currency(abs(remaining)))
+                Text(privacy.mask(AppFormat.currency(abs(remaining))))
                     .font(.system(size: 34, weight: .bold))
                     .foregroundStyle(isOverspent ? Color.red : Color.primary)
                     .monospacedDigit()
 
                 ProgressBarView(progress: spentPercent, color: .accentColor, height: 8)
 
-                Text("\(Int(spentPercent.rounded()))% Spent")
+                Text("\(Int(spentPercent.rounded()))% Spent · \(TransactionHelpers.spendingPaceLabel(spentPercent: spentPercent))")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
+                    .monospacedDigit()
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }

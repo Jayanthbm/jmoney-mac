@@ -241,7 +241,7 @@ struct GoalContributionsView: View {
                 ForEach(viewModel.contributions) { item in
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(item.note?.isEmpty == false ? item.note! : "Deposit")
+                            Text(item.note.flatMap { $0.isEmpty ? nil : $0 } ?? "Deposit")
                                 .font(.body.weight(.medium))
                                 .lineLimit(1)
                             Text(item.date)

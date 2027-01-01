@@ -1,5 +1,8 @@
 import Foundation
 import GRDB
+import os
+
+private let goalSyncLogger = Logger(subsystem: "com.jayanth.jmoney", category: "GoalSync")
 
 /// Goals push/pull — a port of `src/services/sync/goalSync.ts`.
 enum GoalSync {
@@ -88,6 +91,7 @@ enum GoalSync {
         defaults: UserDefaults = .standard
     ) async throws -> Int {
         try await push(userId: userId, writer: writer, backend: backend)
+        await pushContributionsSafely(userId: userId, writer: writer, backend: backend, now: now)
 
         let rows = try await backend.fetchAll(table: RemoteTable.goals, userId: userId)
         try await SyncRowWriter.replaceAll(
@@ -105,6 +109,19 @@ enum GoalSync {
             userId: userId, writer: writer, backend: backend, now: now, defaults: defaults
         )
         return rows.count
+    }
+
+    private static func pushContributionsSafely(
+        userId: String,
+        writer: any DatabaseWriter,
+        backend: any SyncBackend,
+        now: Date
+    ) async {
+        do {
+            try await pushContributions(userId: userId, writer: writer, backend: backend, now: now)
+        } catch {
+            goalSyncLogger.warning("Goal contribution push skipped: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     // MARK: - Goal Contributions
@@ -209,12 +226,20 @@ enum GoalSync {
         let fallbackCreatedAt = ISO8601DateFormatter.fractional.string(from: now)
 
         try await writer.write { db in
+            let pendingIds = Set(
+                try String.fetchAll(
+                    db,
+                    sql: "SELECT id FROM goal_contributions WHERE user_id = ? AND sync_status = 1",
+                    arguments: [userId]
+                )
+            )
             try db.execute(
                 sql: "DELETE FROM goal_contributions WHERE user_id = ? AND sync_status = 0",
                 arguments: [userId]
             )
             for row in rows {
                 if row["deleted"]?.boolValue == true { continue }
+                if let id = row.string("id"), pendingIds.contains(id) { continue }
                 var record = contribution(from: row, userId: userId, fallbackDate: fallbackCreatedAt)
                 try record.insert(db, onConflict: .replace)
             }
@@ -239,15 +264,15 @@ enum GoalSync {
             )
         } catch {
             // Match jayledger behavior: log and skip without failing goal sync.
-            print("[GoalContributions] Sync skipped: \(error.localizedDescription)")
+            goalSyncLogger.warning("GoalContributions sync skipped: \(error.localizedDescription, privacy: .public)")
         }
     }
 }
 
 private extension ISO8601DateFormatter {
-    static let fractional: ISO8601DateFormatter = {
+    static var fractional: ISO8601DateFormatter {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return formatter
-    }()
+    }
 }

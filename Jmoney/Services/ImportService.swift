@@ -312,7 +312,15 @@ enum ImportService {
     ) throws -> Double? {
         let text = trimmed(raw)
         guard !text.isEmpty else { return nil }
-        guard let value = Double(text) else { throw fail("\(name) must be a number") }
+        guard let value = Double(text), value.isFinite else {
+            throw fail("\(name) must be a number")
+        }
+        if name.lowercased() == "latitude", !(-90...90).contains(value) {
+            throw fail("latitude must be between -90 and 90")
+        }
+        if name.lowercased() == "longitude", !(-180...180).contains(value) {
+            throw fail("longitude must be between -180 and 180")
+        }
         return value
     }
 }

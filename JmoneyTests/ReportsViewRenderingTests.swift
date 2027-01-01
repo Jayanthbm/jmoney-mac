@@ -223,12 +223,13 @@ final class ReportsViewRenderingTests: XCTestCase {
     }
 
     func testThePeriodLabelDropsTheMonthForYearlyReports() {
+        let currentYear = String(Calendar.current.component(.year, from: Date()))
         let monthly = ReportDetailViewModel(destination: .monthlySummary)
-        XCTAssertTrue(monthly.periodLabel.contains("2026"))
-        XCTAssertNotEqual(monthly.periodLabel, "2026")
+        XCTAssertTrue(monthly.periodLabel.contains(currentYear))
+        XCTAssertNotEqual(monthly.periodLabel, currentYear)
 
         let yearly = ReportDetailViewModel(destination: .yearlySummary)
-        XCTAssertEqual(yearly.periodLabel, "2026")
+        XCTAssertEqual(yearly.periodLabel, currentYear)
     }
 
     func testSelectingAMonthOnlyAppliesWhenTheScreenHasAMonthPicker() {

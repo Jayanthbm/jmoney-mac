@@ -317,8 +317,7 @@ struct BudgetsView: View {
     /// is `BudgetsViewModel.shouldRunInitialSync` (== `InitialSyncGuard`); the flag
     /// write happens in `RootView.finish` after the sync completes.
     private func runInitialSyncIfNeeded() async {
-        guard sessionStore.userId != nil, !appState.isSyncing else { return }
-        let userId = sessionStore.userId!
+        guard let userId = sessionStore.userId, !appState.isSyncing else { return }
         guard
             BudgetsViewModel.shouldRunInitialSync(
                 budgetCount: viewModel.budgets.count,
