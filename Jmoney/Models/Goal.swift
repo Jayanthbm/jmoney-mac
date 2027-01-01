@@ -10,6 +10,7 @@ struct Goal: Codable, Equatable, Identifiable, FetchableRecord, MutablePersistab
     var logo: String?
     var goalAmount: Double
     var currentAmount: Double
+    var targetDate: String? = nil
     var userId: String
     var syncStatus: Int
     var deleted: Int
@@ -18,6 +19,7 @@ struct Goal: Codable, Equatable, Identifiable, FetchableRecord, MutablePersistab
         case id, name, logo
         case goalAmount = "goal_amount"
         case currentAmount = "current_amount"
+        case targetDate = "target_date"
         case userId = "user_id"
         case syncStatus = "sync_status"
         case deleted

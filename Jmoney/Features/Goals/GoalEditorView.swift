@@ -71,6 +71,15 @@ struct GoalEditorView: View {
                             fieldError(message)
                         }
                     }
+
+                    Toggle("Set Target Date", isOn: $viewModel.hasTargetDate)
+                    if viewModel.hasTargetDate {
+                        DatePicker(
+                            "Target Date",
+                            selection: $viewModel.targetDate,
+                            displayedComponents: .date
+                        )
+                    }
                 }
 
                 if let preview = viewModel.previewCardInfo {

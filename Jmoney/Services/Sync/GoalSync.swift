@@ -26,6 +26,7 @@ enum GoalSync {
             "logo": .optional(goal.logo),
             "goal_amount": .number(goal.goalAmount),
             "current_amount": .number(goal.currentAmount),
+            "target_date": .optional(goal.targetDate),
             "user_id": .string(goal.userId),
         ])
     }
@@ -75,6 +76,7 @@ enum GoalSync {
             logo: row.string("logo") ?? "",
             goalAmount: row["goal_amount"]?.doubleValue ?? 0,
             currentAmount: row["current_amount"]?.doubleValue ?? 0,
+            targetDate: row.string("target_date"),
             userId: row.string("user_id") ?? userId,
             syncStatus: 0,
             deleted: 0

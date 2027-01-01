@@ -146,6 +146,31 @@ enum GoalService {
         var logo: String
         var goalAmount: Double
         var currentAmount: Double
+        var targetDate: String? = nil
+    }
+
+    /// Computes required monthly savings label matching `GoalCard.tsx`.
+    static func monthlySavingsInfo(
+        for goal: Goal,
+        now: Date = Date(),
+        calendar: Calendar = .current
+    ) -> (text: String, isPastDue: Bool)? {
+        guard let raw = goal.targetDate?.prefix(10), !raw.isEmpty else { return nil }
+        let remaining = max(goal.goalAmount - goal.currentAmount, 0)
+        guard remaining > 0 else { return nil }
+
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.dateFormat = "yyyy-MM-dd"
+        guard let target = formatter.date(from: String(raw)) else { return nil }
+
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: target)).day ?? 0
+        if days < 0 {
+            return ("Past target date (\(raw))", true)
+        }
+        let monthsLeft = max(1, Int(ceil(Double(days) / 30.0)))
+        let monthly = ceil(remaining / Double(monthsLeft))
+        return ("Save \(AppFormat.currency(monthly))/mo · by \(raw)", false)
     }
 
     /// Reproduces the screen's save path, which builds the record inline and hands
@@ -163,6 +188,7 @@ enum GoalService {
             logo: draft.logo,
             goalAmount: draft.goalAmount,
             currentAmount: draft.currentAmount,
+            targetDate: draft.targetDate,
             userId: userId,
             syncStatus: 1,
             deleted: 0

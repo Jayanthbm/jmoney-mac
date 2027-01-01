@@ -31,6 +31,8 @@ final class GoalEditorViewModel {
     var logoText: String
     var targetAmountText: String
     var currentAmountText: String
+    var hasTargetDate: Bool
+    var targetDate: Date
 
     private(set) var validation = Validators.GoalResult()
     private(set) var isSaving = false
@@ -43,6 +45,20 @@ final class GoalEditorViewModel {
         logoText = existing?.logo ?? ""
         targetAmountText = existing.map { Self.text(for: $0.goalAmount) } ?? ""
         currentAmountText = existing.map { Self.text(for: $0.currentAmount) } ?? ""
+        if let raw = existing?.targetDate?.prefix(10),
+           let parsed = Self.dateFormatter.date(from: String(raw)) {
+            hasTargetDate = true
+            targetDate = parsed
+        } else {
+            hasTargetDate = false
+            targetDate = Calendar.current.date(byAdding: .month, value: 6, to: Date()) ?? Date()
+        }
+    }
+
+    private static var dateFormatter: DateFormatter {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        return f
     }
 
     /// JavaScript `amount.toString()`: a whole number has no decimal part.
@@ -121,7 +137,8 @@ final class GoalEditorViewModel {
             name: trimmedName,
             logo: logoText.trimmingCharacters(in: .whitespacesAndNewlines),
             goalAmount: goalAmount,
-            currentAmount: currentAmount
+            currentAmount: currentAmount,
+            targetDate: hasTargetDate ? Self.dateFormatter.string(from: targetDate) : nil
         )
         let record = GoalService.makeGoal(from: draft, userId: userId)
 

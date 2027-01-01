@@ -230,6 +230,14 @@ final class DatabaseService {
                 """)
         }
 
+        migrator.registerMigration("v3_goals_target_date") { db in
+            let columns = try Row.fetchAll(db, sql: "PRAGMA table_info(goals)")
+            let hasTargetDate = columns.contains { ($0["name"] as? String) == "target_date" }
+            if !hasTargetDate {
+                try db.execute(sql: "ALTER TABLE goals ADD COLUMN target_date TEXT;")
+            }
+        }
+
         return migrator
     }
 }

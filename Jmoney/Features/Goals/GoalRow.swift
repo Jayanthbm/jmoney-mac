@@ -27,6 +27,16 @@ struct GoalRow: View {
             stats
             ProgressBarView(progress: info.progress, color: accent, height: 10)
             footer
+            if let savings = GoalService.monthlySavingsInfo(for: goal) {
+                HStack(spacing: 4) {
+                    Image(systemName: savings.isPastDue ? "exclamationmark.triangle.fill" : "calendar")
+                        .font(.caption2)
+                    Text(savings.text)
+                        .font(.caption.weight(.medium))
+                        .monospacedDigit()
+                }
+                .foregroundStyle(savings.isPastDue ? Color.red : Color.secondary)
+            }
         }
         .padding(16)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
