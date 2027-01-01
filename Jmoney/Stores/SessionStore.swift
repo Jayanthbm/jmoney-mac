@@ -12,6 +12,7 @@ import Observation
 /// source forces `loading = false` after 7 s so the splash screen can never hang
 /// on a stalled session restore. Here the same deadline bounds `restore()`, so a
 /// slow network leaves the app signed out at the gate rather than frozen.
+@MainActor
 @Observable
 final class SessionStore {
     private(set) var isAuthenticated = false

@@ -8,6 +8,7 @@ import Observation
 /// columns, defaults, and indexes (DATA_ARCHITECTURE.md §1.2–§1.3). The v1
 /// migration creates the final schema directly — a fresh install skips the RN
 /// app's incremental `ALTER TABLE` history (the net result is identical).
+@MainActor
 @Observable
 final class DatabaseService {
     static let databaseFileName = "jmoney.db"

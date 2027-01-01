@@ -11,6 +11,7 @@ import Observation
 ///
 /// Dependencies are injected, so the whole flow — including the offline branch and
 /// the guard — is exercised in tests against a fake backend and a fake network.
+@MainActor
 @Observable
 final class SyncService {
     /// What a sync attempt did. The source reports this through `onProgress`

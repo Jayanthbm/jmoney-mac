@@ -6,6 +6,7 @@ import Observation
 /// Phase 4 scope: sidebar selection, sheet presentation, search requests, and the
 /// status-bar message channel. Data-layer stores (database, sync) attach in later
 /// phases and surface their progress through the same status bar.
+@MainActor
 @Observable
 final class AppState {
     // MARK: Navigation

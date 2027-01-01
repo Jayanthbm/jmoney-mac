@@ -72,3 +72,6 @@ Config/Local/
 # XcodeGen-generated Info.plist (contains $(...) placeholders only, but is a
 # local build artifact — regenerate with `xcodegen generate`)
 Jmoney/Info.plist
+
+# Local Supabase config (copy from Jmoney.xcconfig.template)
+Jmoney.xcconfig

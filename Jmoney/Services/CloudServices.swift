@@ -40,6 +40,7 @@ enum CloudFactory {
     }
 
     /// Resolves the build configuration and assembles the services.
+    @MainActor
     static func make(
         bundle: Bundle = .main,
         connectivity: any ConnectivityProviding = ConnectivityMonitor(),
