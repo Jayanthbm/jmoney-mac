@@ -57,6 +57,8 @@ targets:
       configs:
         Release:
           CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+          ARCHS: arm64
+          ONLY_ACTIVE_ARCH: YES
 
     # The Supabase credentials ride into Info.plist through this generated file —
     # NOT through INFOPLIST_KEY_<custom>, which Xcode only honors for its built-in
