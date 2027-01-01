@@ -20,7 +20,11 @@ struct ReportsView: View {
             indexContent
                 .navigationTitle("Reports")
                 .navigationDestination(for: ReportDestination.self) { destination in
-                    ReportDetailView(destination: destination)
+                    if destination == .netWorthTrend {
+                        NetWorthTrendView()
+                    } else {
+                        ReportDetailView(destination: destination)
+                    }
                 }
                 .toolbar { toolbarContent }
         }

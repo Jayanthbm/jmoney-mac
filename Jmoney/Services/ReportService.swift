@@ -562,6 +562,8 @@ enum ReportService {
             return try payeesOverview(userId: userId, type: type, in: db)
         case .categories:
             return try categoriesOverview(userId: userId, type: type, in: db)
+        case .netWorthTrend:
+            return []
         case .transactionsByYear:
             return try yearlySummaryByCategory(userId: userId, type: type, year: year, in: db)
         case .yearlyPayees:
