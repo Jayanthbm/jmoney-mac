@@ -22,6 +22,7 @@ enum ReportDestination: String, Identifiable, CaseIterable {
     case payees
     case categories
     case netWorthTrend
+    case customRange
 
     var id: String { rawValue }
 
@@ -40,6 +41,7 @@ enum ReportDestination: String, Identifiable, CaseIterable {
         case .payees: return "Payees"
         case .categories: return "Categories"
         case .netWorthTrend: return "Net Worth Over Time"
+        case .customRange: return "Custom Range Summary"
         }
     }
 
@@ -58,6 +60,7 @@ enum ReportDestination: String, Identifiable, CaseIterable {
         case .payees: return "Overall payee analysis"
         case .categories: return "Overall category analysis"
         case .netWorthTrend: return "Historical month-end balance"
+        case .customRange: return "Last 3M, 6M, FY or custom dates"
         }
     }
 
@@ -77,6 +80,7 @@ enum ReportDestination: String, Identifiable, CaseIterable {
         case .payees: return "person.2"
         case .categories: return "square.grid.2x2"
         case .netWorthTrend: return "chart.xyaxis.line"
+        case .customRange: return "calendar.badge.plus"
         }
     }
 
@@ -95,6 +99,7 @@ enum ReportDestination: String, Identifiable, CaseIterable {
         case .payees: return Color(hex: 0x06B6D4)
         case .categories: return Color(hex: 0xF43F5E)
         case .netWorthTrend: return Color(hex: 0x14B8A6)
+        case .customRange: return Color(hex: 0xF97316)
         }
     }
 
@@ -107,7 +112,7 @@ enum ReportDestination: String, Identifiable, CaseIterable {
              .subscriptionAndBills, .monthlySummary, .yearlySummary,
              .transactionsByYear, .yearlyPayees:
             return true
-        case .groups, .payees, .categories, .netWorthTrend:
+        case .groups, .payees, .categories, .netWorthTrend, .customRange:
             return false
         }
     }

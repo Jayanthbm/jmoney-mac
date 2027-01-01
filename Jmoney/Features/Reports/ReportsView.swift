@@ -22,6 +22,8 @@ struct ReportsView: View {
                 .navigationDestination(for: ReportDestination.self) { destination in
                     if destination == .netWorthTrend {
                         NetWorthTrendView()
+                    } else if destination == .customRange {
+                        CustomRangeReportView()
                     } else {
                         ReportDetailView(destination: destination)
                     }

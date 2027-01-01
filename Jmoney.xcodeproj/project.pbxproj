@@ -101,6 +101,7 @@
 		78C8584686E654CE3143AAA5 /* GoalEditorTarget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4435FD54F58E62143237F89D /* GoalEditorTarget.swift */; };
 		79F2F88A729920D38F457B56 /* BudgetServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1586B984F7441082156EA774 /* BudgetServiceTests.swift */; };
 		7A1B7BDD1EE17CCBA8319945 /* ReminderPreference.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9D1F59D0FFDD67C6FE9E607 /* ReminderPreference.swift */; };
+		7D14CC11A1AFD48A29F65CDC /* CustomRangeReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8FA66DDA3A09084D9556149 /* CustomRangeReportView.swift */; };
 		7EFD124136B091A87D02788D /* LivingCostConfigView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C7A9F675499F1E5A056966F /* LivingCostConfigView.swift */; };
 		7F5F61F76B34434094D7E40A /* DashboardService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AE494E1946ED0FFF232F1F4 /* DashboardService.swift */; };
 		82668A8B7E14B83B9B9F85D6 /* GroupEditorViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7FB53D0BAED6A93AFB85DC2 /* GroupEditorViewModel.swift */; };
@@ -372,6 +373,7 @@
 		C8107C8008B2FEB5BD5F1072 /* LocationGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationGate.swift; sourceTree = "<group>"; };
 		C89211270A28AE41BF58200E /* AppearancePreference.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearancePreference.swift; sourceTree = "<group>"; };
 		C8CB90602DFE0A8ECBB05BEC /* ImportSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportSheetView.swift; sourceTree = "<group>"; };
+		C8FA66DDA3A09084D9556149 /* CustomRangeReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomRangeReportView.swift; sourceTree = "<group>"; };
 		CA6D45A38D475965D8E2E00C /* CategoryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoryService.swift; sourceTree = "<group>"; };
 		CA807E12D9C77D1592CEDE7D /* QuickTransactionsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickTransactionsViewModel.swift; sourceTree = "<group>"; };
 		CB00BCF1C1738DC02E2129A3 /* SettingsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsService.swift; sourceTree = "<group>"; };
@@ -527,6 +529,7 @@
 		2EFE20F7DDA62C664D5A4794 /* Reports */ = {
 			isa = PBXGroup;
 			children = (
+				C8FA66DDA3A09084D9556149 /* CustomRangeReportView.swift */,
 				5C7A9F675499F1E5A056966F /* LivingCostConfigView.swift */,
 				B076E7EFEEBDDFB79581F6DB /* NetWorthTrendView.swift */,
 				6882A63BD64E27170062B6D6 /* ReportDestination.swift */,
@@ -1065,6 +1068,7 @@
 				195958BCC6063738C3DC8E69 /* CategorySync.swift in Sources */,
 				B3ED19D5C6F76C9B8A576CD3 /* CloudServices.swift in Sources */,
 				99FEDF109771C381C1FFB293 /* ConnectivityMonitor.swift in Sources */,
+				7D14CC11A1AFD48A29F65CDC /* CustomRangeReportView.swift in Sources */,
 				F59E44F29C87223B78155F19 /* DailyLimitCard.swift in Sources */,
 				293D164C997AF7E7063E48AF /* DashboardCard.swift in Sources */,
 				7F5F61F76B34434094D7E40A /* DashboardService.swift in Sources */,
