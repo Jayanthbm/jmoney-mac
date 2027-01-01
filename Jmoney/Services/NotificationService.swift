@@ -19,6 +19,22 @@ import UserNotifications
 enum NotificationService {
     static let reminderTitle = "Reminder 💰"
     static let reminderBody = "Don't forget to add your expenses for today!"
+
+    /// Builds a smart end-of-day reminder message mirroring `jayledger`'s `buildSmartDailyReminderBody`.
+    static func buildSmartDailyReminderBody(
+        spentToday: Double,
+        itemCount: Int,
+        dailyLimitRemaining: Double? = nil
+    ) -> String {
+        guard itemCount > 0 else { return reminderBody }
+        let itemsLabel = itemCount == 1 ? "1 item" : "\(itemCount) items"
+        var body = "Today: \(AppFormat.currency(spentToday)) spent (\(itemsLabel))"
+        if let remaining = dailyLimitRemaining {
+            let prefix = remaining < 0 ? "-" : ""
+            body += " · \(prefix)\(AppFormat.currency(abs(remaining))) left in daily limit"
+        }
+        return body
+    }
     /// A fixed identifier: only one reminder is ever scheduled, and the source
     /// clears every pending request before adding the new one.
     static let requestIdentifier = "jmoney.daily.reminder"
