@@ -21,6 +21,10 @@ struct TransactionsView: View {
     @State private var selection: Transaction.ID?
     @State private var activePopover: FilterPopover?
     @State private var showStatistics = false
+    @State private var showAIFilterPopover = false
+    @State private var aiFilterText = ""
+    @State private var lastAIFilterQuery: String?
+    @State private var isParsingAIFilter = false
     @State private var pendingDeletion: Transaction?
 
     private enum FilterPopover: String, Identifiable {
@@ -104,8 +108,27 @@ struct TransactionsView: View {
 
     private var listContent: some View {
         VStack(spacing: 0) {
-            if viewModel.filters.hasEntityOrDateFilter {
+            if viewModel.filters.hasEntityOrDateFilter || viewModel.filters.hasSearch {
                 filterSummaryBar
+            }
+
+            if let lastAIFilterQuery, !lastAIFilterQuery.isEmpty {
+                HStack(spacing: 6) {
+                    Image(systemName: "sparkles")
+                        .font(.caption)
+                        .foregroundStyle(Color.accentColor)
+                    Text("AI search: \"\(lastAIFilterQuery)\"")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 6)
+                .background(Color.accentColor.opacity(0.06))
+                .overlay(alignment: .bottom) {
+                    Divider()
+                }
             }
 
             GeometryReader { geometry in
@@ -279,6 +302,37 @@ struct TransactionsView: View {
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItemGroup {
+            if OnDeviceAIService.isActive() {
+                Button {
+                    showAIFilterPopover = true
+                } label: {
+                    Label("AI Filter", systemImage: "sparkles")
+                }
+                .help("Natural-language filter (e.g. food last month)")
+                .popover(isPresented: $showAIFilterPopover, arrowEdge: .bottom) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Ask AI to Filter")
+                            .font(.headline)
+                        TextField("e.g. food over 500 last month", text: $aiFilterText)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(width: 260)
+                        HStack {
+                            Spacer()
+                            Button(isParsingAIFilter ? "…" : "Apply") {
+                                Task {
+                                    isParsingAIFilter = true
+                                    defer { isParsingAIFilter = false }
+                                    await applyNaturalLanguageFilter(aiFilterText)
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(aiFilterText.trimmingCharacters(in: .whitespaces).isEmpty || isParsingAIFilter)
+                        }
+                    }
+                    .padding(14)
+                }
+            }
+
             filterButton(
                 .date,
                 title: "Date",
@@ -450,6 +504,102 @@ struct TransactionsView: View {
 
     // MARK: - Actions
 
+    private func applyNaturalLanguageFilter(_ rawQuery: String) async {
+        let query = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return }
+        let lower = query.lowercased()
+
+        // Always start from a clean filter slate so prior queries don't leak in.
+        viewModel.clearFilters()
+        searchText = ""
+
+        // 1. Match ONLY categories / payees / groups explicitly mentioned in the query.
+        let matchedCatIds = viewModel.lookups.categories
+            .filter { !$0.name.isEmpty && lower.range(of: #"\b"# + NSRegularExpression.escapedPattern(for: $0.name.lowercased()) + #"\b"#, options: .regularExpression) != nil }
+            .map(\.id)
+        if !matchedCatIds.isEmpty {
+            viewModel.setSelected(categoryIds: matchedCatIds)
+        }
+
+        let matchedPayeeIds = viewModel.lookups.payees
+            .filter { !$0.name.isEmpty && lower.range(of: #"\b"# + NSRegularExpression.escapedPattern(for: $0.name.lowercased()) + #"\b"#, options: .regularExpression) != nil }
+            .map(\.id)
+        if !matchedPayeeIds.isEmpty {
+            viewModel.setSelected(payeeIds: matchedPayeeIds)
+        }
+
+        let matchedGroupIds = viewModel.lookups.groups
+            .filter { !$0.name.isEmpty && lower.range(of: #"\b"# + NSRegularExpression.escapedPattern(for: $0.name.lowercased()) + #"\b"#, options: .regularExpression) != nil }
+            .map(\.id)
+        if !matchedGroupIds.isEmpty {
+            viewModel.setSelected(groupIds: matchedGroupIds)
+        }
+
+        // 2. Match explicit amount bounds ("over 500", "above 500", ">= 500", "under 1000", "below 1000").
+        var minAmount: Double?
+        var maxAmount: Double?
+        if let range = lower.range(of: #"(?:over|above|more than|greater than|>=?)\s*₹?\s*(\d+(?:\.\d{1,2})?)"#, options: .regularExpression),
+           let numRange = lower[range].range(of: #"\d+(?:\.\d{1,2})?"#, options: .regularExpression) {
+            minAmount = Double(lower[numRange])
+        }
+        if let range = lower.range(of: #"(?:under|below|less than|<=?)\s*₹?\s*(\d+(?:\.\d{1,2})?)"#, options: .regularExpression),
+           let numRange = lower[range].range(of: #"\d+(?:\.\d{1,2})?"#, options: .regularExpression) {
+            maxAmount = Double(lower[numRange])
+        }
+        if minAmount != nil || maxAmount != nil {
+            viewModel.setAmountRange(min: minAmount, max: maxAmount)
+        }
+
+        // 3. Match explicit date phrases ONLY — never default to today.
+        let cal = Calendar.current
+        let now = Date()
+        let fmt = { (d: Date) in AppFormat.yearMonthDay(d) }
+        if lower.contains("today") {
+            let d = fmt(now)
+            viewModel.setDateRange(start: d, end: d)
+        } else if lower.contains("yesterday") {
+            if let y = cal.date(byAdding: .day, value: -1, to: now) {
+                let d = fmt(y)
+                viewModel.setDateRange(start: d, end: d)
+            }
+        } else if lower.contains("last month") {
+            if let thisMonthStart = cal.date(from: cal.dateComponents([.year, .month], from: now)),
+               let lastMonthStart = cal.date(byAdding: .month, value: -1, to: thisMonthStart),
+               let lastMonthEnd = cal.date(byAdding: .day, value: -1, to: thisMonthStart) {
+                viewModel.setDateRange(start: fmt(lastMonthStart), end: fmt(lastMonthEnd))
+            }
+        } else if lower.contains("this month") {
+            if let thisMonthStart = cal.date(from: cal.dateComponents([.year, .month], from: now)),
+               let nextMonthStart = cal.date(byAdding: .month, value: 1, to: thisMonthStart),
+               let thisMonthEnd = cal.date(byAdding: .day, value: -1, to: nextMonthStart) {
+                viewModel.setDateRange(start: fmt(thisMonthStart), end: fmt(thisMonthEnd))
+            }
+        } else if lower.contains("last year") {
+            let y = cal.component(.year, from: now) - 1
+            viewModel.setDateRange(start: "\(y)-01-01", end: "\(y)-12-31")
+        } else if lower.contains("this year") {
+            let y = cal.component(.year, from: now)
+            viewModel.setDateRange(start: "\(y)-01-01", end: "\(y)-12-31")
+        } else if lower.contains("last 7 days") || lower.contains("last week") {
+            if let start = cal.date(byAdding: .day, value: -7, to: now) {
+                viewModel.setDateRange(start: fmt(start), end: fmt(now))
+            }
+        }
+
+        // 4. Fallback: if nothing structured matched at all, use plain text search.
+        if matchedCatIds.isEmpty && matchedPayeeIds.isEmpty && matchedGroupIds.isEmpty
+            && minAmount == nil && maxAmount == nil
+            && viewModel.filters.startDate == nil && viewModel.filters.endDate == nil {
+            searchText = query
+            viewModel.setSearch(query)
+        }
+
+        lastAIFilterQuery = query
+        aiFilterText = ""
+        showAIFilterPopover = false
+        await reload()
+    }
+
     private func reload() async {
         await viewModel.load(pool: database.pool, userId: sessionStore.userId)
     }
@@ -500,6 +650,7 @@ struct TransactionsView: View {
     private func clearAllFilters() {
         viewModel.clearFilters()
         searchText = ""
+        lastAIFilterQuery = nil
         Task { await reload() }
     }
 }

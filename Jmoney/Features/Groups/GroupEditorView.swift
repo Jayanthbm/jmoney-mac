@@ -29,19 +29,33 @@ struct GroupEditorView: View {
 
         VStack(spacing: 0) {
             Form {
-                TextField("Group Name", text: $viewModel.name, prompt: Text("e.g. Europe Trip 2026"))
-                    .focused($nameFocused)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Group Name")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    TextField("Group Name", text: $viewModel.name, prompt: Text("e.g. Europe Trip 2026"))
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                        .focused($nameFocused)
+                }
                 if viewModel.showsNameError {
                     Text("Group name is required")
                         .font(.caption)
                         .foregroundStyle(.red)
                 }
 
-                TextField(
-                    "Description (Optional)",
-                    text: $viewModel.descriptionText,
-                    prompt: Text("Describe the purpose of this group")
-                )
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Description (Optional)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    TextField(
+                        "Description (Optional)",
+                        text: $viewModel.descriptionText,
+                        prompt: Text("Describe the purpose of this group")
+                    )
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                }
             }
             .formStyle(.grouped)
 

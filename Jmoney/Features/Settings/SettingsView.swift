@@ -25,6 +25,7 @@ struct SettingsView: View {
     @State private var showSyncHealth = false
     @State private var confirmSignOut = false
     @State private var confirmReset = false
+    @State private var aiMasterEnabled = OnDeviceAIService.isMasterEnabled()
 
     var body: some View {
         Form {
@@ -91,6 +92,27 @@ struct SettingsView: View {
 
     private var preferencesSection: some View {
         Section("Preferences") {
+            if OnDeviceAIService.isAvailable {
+                Toggle(
+                    isOn: Binding(
+                        get: { aiMasterEnabled },
+                        set: { value in
+                            aiMasterEnabled = value
+                            OnDeviceAIService.setMasterEnabled(value)
+                            appState.statusMessage = value
+                                ? "On-Device AI enabled."
+                                : "On-Device AI turned off."
+                        }
+                    )
+                ) {
+                    SettingsRowLabel(
+                        systemImage: "sparkles",
+                        title: "On-Device AI",
+                        detail: OnDeviceAIService.providerLabel
+                    )
+                }
+            }
+
             SettingsRow(
                 systemImage: "bell.badge",
                 title: "Daily Reminders",

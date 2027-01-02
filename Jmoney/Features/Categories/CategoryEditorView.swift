@@ -26,8 +26,15 @@ struct CategoryEditorView: View {
                 }
                 .pickerStyle(.segmented)
 
-                TextField("Category Name", text: $viewModel.name, prompt: Text("e.g. Groceries"))
-                    .focused($nameFocused)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Category Name")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    TextField("Category Name", text: $viewModel.name, prompt: Text("e.g. Groceries"))
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                        .focused($nameFocused)
+                }
                 if viewModel.showsNameError {
                     Text("Category name is required")
                         .font(.caption)

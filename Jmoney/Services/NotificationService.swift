@@ -35,6 +35,23 @@ enum NotificationService {
         }
         return body
     }
+
+    /// #20 Smart Daily Reminder Summary with optional on-device AI tone.
+    static func buildPolishedDailyReminderBody(
+        spentToday: Double,
+        itemCount: Int,
+        dailyLimitRemaining: Double? = nil
+    ) async -> String {
+        let base = buildSmartDailyReminderBody(
+            spentToday: spentToday,
+            itemCount: itemCount,
+            dailyLimitRemaining: dailyLimitRemaining
+        )
+        if OnDeviceAIService.isActive(), let polished = await OnDeviceAIService.polishDailyReminder(baseSummary: base) {
+            return polished
+        }
+        return base
+    }
     /// A fixed identifier: only one reminder is ever scheduled, and the source
     /// clears every pending request before adding the new one.
     static let requestIdentifier = "jmoney.daily.reminder"

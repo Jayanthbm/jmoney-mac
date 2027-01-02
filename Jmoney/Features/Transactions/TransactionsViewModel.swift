@@ -43,12 +43,43 @@ final class TransactionsViewModel {
             }
         }
 
+        if filters.hasSearch {
+            parts.append("\"\(filters.trimmedSearch)\"")
+        }
+
         let categories = filters.categoryIds.count
-        if categories > 0 { parts.append("\(categories) Cat\(categories > 1 ? "s" : "")") }
+        if categories > 0 {
+            if categories <= 2 {
+                let names = filters.categoryIds.compactMap { id in lookups.categories.first(where: { $0.id == id })?.name }
+                parts.append(names.isEmpty ? "\(categories) Cat\(categories > 1 ? "s" : "")" : names.joined(separator: ", "))
+            } else {
+                parts.append("\(categories) Cats")
+            }
+        }
         let payees = filters.payeeIds.count
-        if payees > 0 { parts.append("\(payees) Payee\(payees > 1 ? "s" : "")") }
+        if payees > 0 {
+            if payees <= 2 {
+                let names = filters.payeeIds.compactMap { id in lookups.payees.first(where: { $0.id == id })?.name }
+                parts.append(names.isEmpty ? "\(payees) Payee\(payees > 1 ? "s" : "")" : names.joined(separator: ", "))
+            } else {
+                parts.append("\(payees) Payees")
+            }
+        }
         let groups = filters.groupIds.count
-        if groups > 0 { parts.append("\(groups) Group\(groups > 1 ? "s" : "")") }
+        if groups > 0 {
+            if groups <= 2 {
+                let names = filters.groupIds.compactMap { id in lookups.groups.first(where: { $0.id == id })?.name }
+                parts.append(names.isEmpty ? "\(groups) Group\(groups > 1 ? "s" : "")" : names.joined(separator: ", "))
+            } else {
+                parts.append("\(groups) Groups")
+            }
+        }
+        if let min = filters.minAmount {
+            parts.append("≥ ₹\(min.rounded() == min ? String(Int(min)) : String(min))")
+        }
+        if let max = filters.maxAmount {
+            parts.append("≤ ₹\(max.rounded() == max ? String(Int(max)) : String(max))")
+        }
 
         return parts.joined(separator: " • ")
     }
@@ -68,6 +99,10 @@ final class TransactionsViewModel {
     func setSelected(categoryIds: [String]) { filters.categoryIds = categoryIds }
     func setSelected(payeeIds: [String]) { filters.payeeIds = payeeIds }
     func setSelected(groupIds: [String]) { filters.groupIds = groupIds }
+    func setAmountRange(min: Double?, max: Double?) {
+        filters.minAmount = min
+        filters.maxAmount = max
+    }
 
     /// RN `clearFilters` — clears everything including the search text.
     func clearFilters() {

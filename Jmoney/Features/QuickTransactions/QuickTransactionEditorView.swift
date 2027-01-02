@@ -30,8 +30,15 @@ struct QuickTransactionEditorView: View {
 
         VStack(spacing: 0) {
             Form {
-                TextField("Template Name", text: $viewModel.name, prompt: Text("e.g. Morning Coffee"))
-                    .focused($nameFocused)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Template Name")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    TextField("Template Name", text: $viewModel.name, prompt: Text("e.g. Morning Coffee"))
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                        .focused($nameFocused)
+                }
                 if let message = viewModel.nameError {
                     Text(message)
                         .font(.caption)
@@ -59,23 +66,51 @@ struct QuickTransactionEditorView: View {
                     }
                 }
 
-                TextField("Amount", text: $viewModel.amountText, prompt: Text("Leave empty for flexible"))
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Amount")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    TextField("Amount", text: $viewModel.amountText, prompt: Text("Leave empty for flexible"))
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                }
                 if let message = viewModel.amountError {
                     Text(message)
                         .font(.caption)
                         .foregroundStyle(.red)
                 }
 
-                TextField("Description", text: $viewModel.descriptionText)
-                TextField("Product Link", text: $viewModel.productLinkText, prompt: Text("https://…"))
-                    .autocorrectionDisabled()
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Description")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    TextField("Description", text: $viewModel.descriptionText, prompt: Text("Optional description"))
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                }
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Product Link")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    TextField("Product Link", text: $viewModel.productLinkText, prompt: Text("https://…"))
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                        .autocorrectionDisabled()
+                }
 
-                TextField(
-                    "Identifier",
-                    text: $viewModel.identifier,
-                    prompt: Text("Up to 2 characters")
-                )
-                .autocorrectionDisabled()
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Identifier")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    TextField(
+                        "Identifier",
+                        text: $viewModel.identifier,
+                        prompt: Text("Up to 2 characters")
+                    )
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                }
             }
             .formStyle(.grouped)
 

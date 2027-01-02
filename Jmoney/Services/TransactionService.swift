@@ -22,6 +22,8 @@ enum TransactionService {
         var groupIds: [String] = []
         var startDate: String?
         var endDate: String?
+        var minAmount: Double?
+        var maxAmount: Double?
 
         var trimmedSearch: String {
             search.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -33,6 +35,7 @@ enum TransactionService {
         /// separately and does not count towards this.
         var hasEntityOrDateFilter: Bool {
             startDate != nil || endDate != nil
+                || minAmount != nil || maxAmount != nil
                 || !categoryIds.isEmpty || !payeeIds.isEmpty || !groupIds.isEmpty
         }
 
@@ -505,6 +508,15 @@ enum TransactionService {
             column: "group_id", values: filters.groupIds,
             clauses: &clauses, arguments: &arguments
         )
+
+        if let minAmount = filters.minAmount {
+            clauses.append("amount >= ?")
+            arguments.append(minAmount)
+        }
+        if let maxAmount = filters.maxAmount {
+            clauses.append("amount <= ?")
+            arguments.append(maxAmount)
+        }
 
         if includeDateRange {
             if let startDate = filters.startDate, !startDate.isEmpty {

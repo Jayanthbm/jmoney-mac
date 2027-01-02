@@ -35,6 +35,9 @@ struct TransactionEditorView: View {
     @State private var viewModel: TransactionEditorViewModel
     @State private var showAmountCalculator = false
     @State private var hoveredDescription: String?
+    @State private var aiQuickText = ""
+    @State private var aiQuickStatus: String?
+    @State private var isParsingAI = false
     @FocusState private var amountFocused: Bool
 
     init(target: TransactionEditorTarget) {
@@ -75,12 +78,71 @@ struct TransactionEditorView: View {
             .padding(.bottom, 12)
 
             Form {
+                if OnDeviceAIService.isActive(), !viewModel.isEditing {
+                    Section {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Label("ON-DEVICE AI QUICK ENTRY", systemImage: "sparkles")
+                                .font(.caption2.weight(.heavy))
+                                .foregroundStyle(Color.accentColor)
+
+                            HStack(spacing: 8) {
+                                TextField("Quick Entry", text: $aiQuickText, prompt: Text("e.g. coffee 180 starbucks"))
+                                    .labelsHidden()
+                                    .textFieldStyle(.roundedBorder)
+                                    .onSubmit { runAIQuickFill() }
+
+                                Button {
+                                    runAIQuickFill()
+                                } label: {
+                                    if isParsingAI {
+                                        ProgressView()
+                                            .controlSize(.small)
+                                    } else {
+                                        Text("Fill")
+                                    }
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .disabled(aiQuickText.trimmingCharacters(in: .whitespaces).isEmpty || isParsingAI)
+                            }
+
+                            if let aiQuickStatus {
+                                Text(aiQuickStatus)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+
                 if viewModel.typeIsEditable {
                     Picker("Type", selection: typeBinding) {
                         Text("Expense").tag("Expense")
                         Text("Income").tag("Income")
                     }
                     .pickerStyle(.segmented)
+                }
+
+                if OnDeviceAIService.isActive(),
+                   viewModel.type == "Expense",
+                   let cat = viewModel.selectedCategory,
+                   let parsedAmt = Double(viewModel.amountText.trimmingCharacters(in: .whitespaces)),
+                   parsedAmt > 0 {
+                    let peers = viewModel.recentTransactions.filter {
+                        $0.type == "Expense" && $0.categoryId == cat.id && $0.id != target.transaction?.id
+                    }
+                    if peers.count >= 3 {
+                        let avg = peers.reduce(0.0) { $0 + $1.amount } / Double(peers.count)
+                        if let notice = OnDeviceAIService.detectSpendAnomaly(
+                            amount: parsedAmt,
+                            categoryAvg90d: avg,
+                            categoryName: cat.name
+                        ) {
+                            Label(notice, systemImage: "sparkles")
+                                .font(.caption)
+                                .foregroundStyle(Color.accentColor)
+                        }
+                    }
                 }
 
                 DatePicker(
@@ -130,22 +192,29 @@ struct TransactionEditorView: View {
                     }
                 }
 
-                HStack(spacing: 8) {
-                    TextField("Amount", text: $viewModel.amountText)
-                        .focused($amountFocused)
-                    Button {
-                        showAmountCalculator = true
-                    } label: {
-                        Image(systemName: "plus.forwardslash.minus")
-                    }
-                    .buttonStyle(.bordered)
-                    .help("Open calculator")
-                    .popover(isPresented: $showAmountCalculator, arrowEdge: .bottom) {
-                        AmountCalculatorPopover(initialValue: viewModel.amountText) { result in
-                            viewModel.amountText = result
-                            showAmountCalculator = false
-                        } onCancel: {
-                            showAmountCalculator = false
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Amount")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    HStack(spacing: 8) {
+                        TextField("Amount", text: $viewModel.amountText, prompt: Text("0.00"))
+                            .labelsHidden()
+                            .textFieldStyle(.roundedBorder)
+                            .focused($amountFocused)
+                        Button {
+                            showAmountCalculator = true
+                        } label: {
+                            Image(systemName: "plus.forwardslash.minus")
+                        }
+                        .buttonStyle(.bordered)
+                        .help("Open calculator")
+                        .popover(isPresented: $showAmountCalculator, arrowEdge: .bottom) {
+                            AmountCalculatorPopover(initialValue: viewModel.amountText) { result in
+                                viewModel.amountText = result
+                                showAmountCalculator = false
+                            } onCancel: {
+                                showAmountCalculator = false
+                            }
                         }
                     }
                 }
@@ -174,7 +243,14 @@ struct TransactionEditorView: View {
                         .foregroundStyle(.orange)
                 }
 
-                TextField("Description", text: $viewModel.descriptionText)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Description")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    TextField("Description", text: $viewModel.descriptionText, prompt: Text("What was this for?"))
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                }
                 if let message = viewModel.descriptionError {
                     fieldError(message)
                 }
@@ -209,7 +285,15 @@ struct TransactionEditorView: View {
                     }
                 }
 
-                TextField("Product Link", text: $viewModel.productLinkText)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Product Link")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    TextField("Product Link", text: $viewModel.productLinkText, prompt: Text("https://…"))
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                        .autocorrectionDisabled()
+                }
 
                 if !viewModel.isEditing {
                     newLocationRow
@@ -418,6 +502,119 @@ struct TransactionEditorView: View {
         Text(message)
             .font(.caption)
             .foregroundStyle(.red)
+    }
+
+    private func runAIQuickFill() {
+        let trimmed = aiQuickText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !isParsingAI else { return }
+
+        aiQuickStatus = nil
+        let amountMatch = trimmed.range(of: #"\d+(?:\.\d{1,2})?"#, options: .regularExpression)
+        let parsedAmount: Double? = amountMatch.flatMap { Double(trimmed[$0]) }.flatMap { $0 > 0 ? $0 : nil }
+
+        // 1. Instant local extraction (<1ms, zero UI hang)
+        let lower = trimmed.lowercased()
+        let isIncome = lower.range(of: #"\b(salary|refund|cashback|bonus|dividend|received|income)\b"#, options: .regularExpression) != nil
+        var note = trimmed
+        if let amountMatch, parsedAmount != nil {
+            note.removeSubrange(amountMatch)
+        }
+
+        // Extract relative date phrases and strip them from the description note
+        let cal = Calendar.current
+        if let range = note.range(of: #"\bday before yesterday\b"#, options: [.regularExpression, .caseInsensitive]) {
+            if let d = cal.date(byAdding: .day, value: -2, to: Date()) { viewModel.date = d }
+            note.removeSubrange(range)
+        } else if let range = note.range(of: #"\b(\d+)\s+days?\s+ago\b"#, options: [.regularExpression, .caseInsensitive]) {
+            let matchStr = String(note[range])
+            if let numRange = matchStr.range(of: #"\d+"#, options: .regularExpression),
+               let days = Int(matchStr[numRange]),
+               let d = cal.date(byAdding: .day, value: -days, to: Date()) {
+                viewModel.date = d
+            }
+            note.removeSubrange(range)
+        } else if let range = note.range(of: #"\byesterday\b"#, options: [.regularExpression, .caseInsensitive]) {
+            if let d = cal.date(byAdding: .day, value: -1, to: Date()) { viewModel.date = d }
+            note.removeSubrange(range)
+        } else if let range = note.range(of: #"\btoday\b"#, options: [.regularExpression, .caseInsensitive]) {
+            viewModel.date = Date()
+            note.removeSubrange(range)
+        } else {
+            viewModel.date = Date()
+        }
+
+        note = note.replacingOccurrences(of: "₹", with: "")
+            .replacingOccurrences(of: ",", with: "")
+            .components(separatedBy: .whitespacesAndNewlines)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+
+        viewModel.type = isIncome ? "Income" : "Expense"
+        if let amount = parsedAmount {
+            viewModel.amountText = amount.rounded() == amount ? String(Int(amount)) : String(amount)
+        }
+        viewModel.descriptionText = note.isEmpty ? (isIncome ? "Income" : "Expense") : note
+
+        let noteLower = note.lowercased()
+        if let payeeMatch = viewModel.lookups.payees.first(where: { noteLower.contains($0.name.lowercased()) }) {
+            viewModel.select(payeeId: payeeMatch.id)
+            // Strip redundant "<from|at|to|via|by> <Payee>" or bare "<Payee>" from Description
+            let escaped = NSRegularExpression.escapedPattern(for: payeeMatch.name)
+            if let range = note.range(
+                of: #"(?:\b(?:from|at|to|via|by)\s+)?"# + escaped + #"\b[,:\-\s]*"#,
+                options: [.regularExpression, .caseInsensitive]
+            ) {
+                let cleaned = note.replacingCharacters(in: range, with: " ")
+                    .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ",-:;")))
+                    .components(separatedBy: .whitespacesAndNewlines)
+                    .filter { !$0.isEmpty }
+                    .joined(separator: " ")
+                if !cleaned.isEmpty {
+                    note = cleaned
+                    viewModel.descriptionText = cleaned
+                }
+            }
+        }
+        if let catMatch = viewModel.lookups.categories.first(where: {
+            $0.type == viewModel.type && noteLower.contains($0.name.lowercased())
+        }) {
+            viewModel.select(categoryId: catMatch.id)
+            aiQuickText = ""
+            aiQuickStatus = parsedAmount == nil
+                ? "Filled details · enter an amount."
+                : "Filled from quick entry."
+            return
+        }
+
+        // 2. Ask on-device AI off the main thread ONLY for category when unmatched
+        let candidateCategories = viewModel.lookups.categories
+            .filter { $0.type == viewModel.type }
+            .prefix(20)
+            .map(\.name)
+        let queryText = note.isEmpty ? trimmed : note
+        let hadAmount = parsedAmount != nil
+        isParsingAI = true
+        aiQuickText = ""
+        aiQuickStatus = hadAmount ? "Amount & note filled. Matching category…" : "Details filled. Matching category…"
+
+        Task.detached {
+            let suggested = await OnDeviceAIService.suggestCategoryForUnseen(
+                text: queryText,
+                categories: Array(candidateCategories)
+            )
+            await MainActor.run {
+                if let suggested,
+                   let match = viewModel.lookups.categories.first(where: { $0.name.caseInsensitiveCompare(suggested) == .orderedSame }) {
+                    viewModel.select(categoryId: match.id)
+                    aiQuickStatus = hadAmount
+                        ? "Filled · suggested category: \(match.name)"
+                        : "Filled · suggested category: \(match.name) (enter an amount)"
+                } else {
+                    aiQuickStatus = hadAmount ? "Filled amount & note." : "Filled details · enter an amount."
+                }
+                isParsingAI = false
+            }
+        }
     }
 
     private func save() {

@@ -1,3 +1,4 @@
+import GRDB
 import SwiftUI
 
 /// Dashboard — the native equivalent of the React Native dashboard screen.
@@ -14,10 +15,34 @@ struct DashboardView: View {
 
     @State private var viewModel = DashboardViewModel()
     @State private var showTodaysActivity = false
+    @State private var aiInsightText: String?
 
     var body: some View {
         ScrollView {
             Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 16) {
+                if OnDeviceAIService.isActive(), let aiInsightText, !aiInsightText.isEmpty {
+                    GridRow {
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: "sparkles")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(Color.accentColor)
+                                .padding(.top, 2)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("ON-DEVICE AI INSIGHT")
+                                    .font(.caption2.weight(.heavy))
+                                    .foregroundStyle(.secondary)
+                                Text(aiInsightText)
+                                    .font(.callout)
+                                    .foregroundStyle(.primary)
+                            }
+                            Spacer()
+                        }
+                        .padding(14)
+                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .gridCellColumns(2)
+                    }
+                }
+
                 GridRow {
                     DailyLimitCard(dailyLimit: viewModel.dailyLimit, isLoading: viewModel.isLoading) {
                         showTodaysActivity = true
@@ -72,6 +97,65 @@ struct DashboardView: View {
             .padding(20)
         }
         .navigationTitle("Dashboard")
+        .task(id: "\(sessionStore.userId ?? "")|\(viewModel.isLoading)|\(Int(viewModel.metrics.month.income))|\(Int(viewModel.metrics.month.expense))|\(appState.dataRevision)") {
+            guard OnDeviceAIService.isActive(),
+                  !viewModel.isLoading,
+                  (viewModel.metrics.month.income > 0 || viewModel.metrics.month.expense > 0)
+            else {
+                if !OnDeviceAIService.isActive() { aiInsightText = nil }
+                return
+            }
+            let dayKey = AppFormat.yearMonthDay(Date())
+            let m = viewModel.metrics.month
+            let prev = viewModel.metrics.prevMonthComp
+            let topName = viewModel.metrics.topCategories.first?.name ?? "None"
+            let topAmt = viewModel.metrics.topCategories.first?.totalAmount ?? 0
+            let daysInMonth = Calendar.current.range(of: .day, in: .month, for: Date())?.count ?? 30
+            let dayNum = max(1, Calendar.current.component(.day, from: Date()))
+            let projected = (m.expense / Double(dayNum)) * Double(daysInMonth)
+            var streakHint = ""
+            if let pool = database.pool, let userId = sessionStore.userId {
+                let cal = Calendar.current
+                let now = Date()
+                let fmt = DateFormatter()
+                fmt.dateFormat = "yyyy-MM"
+                let m1 = fmt.string(from: cal.date(byAdding: .month, value: -2, to: now) ?? now)
+                let m2 = fmt.string(from: cal.date(byAdding: .month, value: -1, to: now) ?? now)
+                let m3 = fmt.string(from: now)
+                if let map = try? await pool.read({ db -> [String: [Double]] in
+                    let rows = try Row.fetchAll(
+                        db,
+                        sql: """
+                            SELECT category_name, substr(date, 1, 7) AS ym, COALESCE(SUM(amount), 0) AS total
+                            FROM transactions
+                            WHERE user_id = ? AND deleted = 0 AND type = 'Expense'
+                              AND substr(date, 1, 7) IN (?, ?, ?) AND category_name IS NOT NULL
+                            GROUP BY category_name, ym
+                            """,
+                        arguments: [userId, m1, m2, m3]
+                    )
+                    var out: [String: [Double]] = [:]
+                    for row in rows {
+                        guard let name = row["category_name"] as? String,
+                              let ym = row["ym"] as? String else { continue }
+                        let total = row["total"] as? Double ?? 0
+                        var arr = out[name] ?? [0, 0, 0]
+                        if ym == m1 { arr[0] = total }
+                        else if ym == m2 { arr[1] = total }
+                        else if ym == m3 { arr[2] = total }
+                        out[name] = arr
+                    }
+                    return out
+                }), let streak = OnDeviceAIService.findCreepingSpendStreak(map) {
+                    streakHint = " Creeping spend 3M streak: \(streak.name) went ₹\(Int(streak.months[0])) -> ₹\(Int(streak.months[1])) -> ₹\(Int(streak.months[2]))."
+                }
+            }
+            let summary = "Month income: ₹\(Int(m.income)). Month expense so far: ₹\(Int(m.expense)) (day \(dayNum)/\(daysInMonth)). Projected month expense: ₹\(Int(projected)). Last month expense: ₹\(Int(prev.expense)). Top category: \(topName) (₹\(Int(topAmt))).\(streakHint)"
+            aiInsightText = await OnDeviceAIService.spendingInsight(
+                cacheKey: "\(dayKey)_\(Int(m.expense))",
+                summary: summary
+            )
+        }
         .toolbar {
             ToolbarItem {
                 Button {

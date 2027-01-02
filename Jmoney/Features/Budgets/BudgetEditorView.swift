@@ -41,17 +41,31 @@ struct BudgetEditorView: View {
         VStack(spacing: 0) {
             Form {
                 Section {
-                    TextField("Budget Name", text: $viewModel.name, prompt: Text("e.g. Monthly Grocery"))
-                        .focused($nameFocused)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("Budget Name")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        TextField("Budget Name", text: $viewModel.name, prompt: Text("e.g. Monthly Grocery"))
+                            .labelsHidden()
+                            .textFieldStyle(.roundedBorder)
+                            .focused($nameFocused)
+                    }
                     if let message = viewModel.nameError {
                         fieldError(message)
                     }
 
-                    TextField(
-                        "Monthly Amount",
-                        text: $viewModel.amountText,
-                        prompt: Text("0.00")
-                    )
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("Monthly Amount")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        TextField(
+                            "Monthly Amount",
+                            text: $viewModel.amountText,
+                            prompt: Text("0.00")
+                        )
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                    }
                     if let message = viewModel.amountError {
                         fieldError(message)
                     }

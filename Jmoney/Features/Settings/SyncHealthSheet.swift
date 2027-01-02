@@ -11,6 +11,8 @@ struct SyncHealthSheet: View {
     @State private var summary: SyncHealthService.Summary?
     @State private var errorMessage: String?
     @State private var backupMessage: String?
+    @State private var duplicatePayees: [OnDeviceAIService.NearDuplicatePair] = []
+    @State private var duplicateCategories: [OnDeviceAIService.NearDuplicatePair] = []
     @State private var isLoading = true
 
     var body: some View {
@@ -82,6 +84,25 @@ struct SyncHealthSheet: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
+
+                    if OnDeviceAIService.isActive(), (!duplicatePayees.isEmpty || !duplicateCategories.isEmpty) {
+                        Section("Near-Duplicate Suggestions (Read-Only)") {
+                            ForEach(duplicatePayees) { pair in
+                                LabeledContent("Payee") {
+                                    Text("\(pair.a) ↔ \(pair.b)")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            ForEach(duplicateCategories) { pair in
+                                LabeledContent("Category") {
+                                    Text("\(pair.a) ↔ \(pair.b)")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -119,6 +140,18 @@ struct SyncHealthSheet: View {
         do {
             summary = try await pool.read { db in
                 try SyncHealthService.summary(userId: userId, in: db)
+            }
+            if OnDeviceAIService.isActive() {
+                let (payeeNames, catNames) = try await pool.read { db -> ([String], [String]) in
+                    let p = try String.fetchAll(db, sql: "SELECT name FROM payees WHERE user_id = ?", arguments: [userId])
+                    let c = try String.fetchAll(db, sql: "SELECT name FROM categories WHERE user_id = ?", arguments: [userId])
+                    return (p, c)
+                }
+                duplicatePayees = OnDeviceAIService.findNearDuplicateNames(payeeNames)
+                duplicateCategories = OnDeviceAIService.findNearDuplicateNames(catNames)
+            } else {
+                duplicatePayees = []
+                duplicateCategories = []
             }
         } catch {
             errorMessage = error.localizedDescription

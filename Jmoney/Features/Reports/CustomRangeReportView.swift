@@ -30,6 +30,10 @@ struct CustomRangeReportView: View {
     @State private var customEnd: Date = Date()
     @State private var rows: [CategoryTotal] = []
     @State private var isLoading = true
+    @State private var aiRecap: String?
+    @State private var aiQuestion = ""
+    @State private var aiAnswer: String?
+    @State private var isAskingAI = false
 
     private var dateRange: (start: Date, end: Date) {
         let cal = Calendar.current
@@ -68,6 +72,9 @@ struct CustomRangeReportView: View {
             VStack(alignment: .leading, spacing: 16) {
                 controlsCard
                 summaryGrid
+                if OnDeviceAIService.isActive(), !rows.isEmpty {
+                    aiReportCard
+                }
                 breakdownCard
             }
             .padding(20)
@@ -130,6 +137,57 @@ struct CustomRangeReportView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private var aiReportCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("On-Device AI Recap & Q&A", systemImage: "sparkles")
+                    .font(.subheadline.weight(.bold))
+                Spacer()
+                Button(aiRecap == nil ? "Generate Recap" : "Refresh Recap") {
+                    Task {
+                        isAskingAI = true
+                        defer { isAskingAI = false }
+                        let top = activeRows.prefix(5).map { "\($0.name): ₹\(Int($0.total))" }.joined(separator: ", ")
+                        let summaryJSON = "{\"range\":\"\(startStr) to \(endStr)\",\"income\":\(Int(income)),\"expense\":\(Int(expense)),\"net\":\(Int(net)),\"topCategories\":\"\(top)\"}"
+                        aiRecap = await OnDeviceAIService.reportRecap(summaryJSON: summaryJSON)
+                    }
+                }
+                .buttonStyle(.bordered)
+                .disabled(isAskingAI)
+            }
+
+            if let aiRecap {
+                Text(aiRecap)
+                    .font(.callout)
+                    .foregroundStyle(.primary)
+            }
+
+            HStack(spacing: 8) {
+                TextField("Ask about this report (e.g. Which category is highest?)…", text: $aiQuestion)
+                    .textFieldStyle(.roundedBorder)
+                Button("Ask") {
+                    Task {
+                        isAskingAI = true
+                        defer { isAskingAI = false }
+                        let top = activeRows.prefix(8).map { "\($0.name): ₹\(Int($0.total))" }.joined(separator: ", ")
+                        let summaryJSON = "{\"range\":\"\(startStr) to \(endStr)\",\"income\":\(Int(income)),\"expense\":\(Int(expense)),\"net\":\(Int(net)),\"topCategories\":\"\(top)\"}"
+                        aiAnswer = await OnDeviceAIService.askReportQuestion(question: aiQuestion, summaryJSON: summaryJSON)
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(aiQuestion.trimmingCharacters(in: .whitespaces).isEmpty || isAskingAI)
+            }
+
+            if let aiAnswer {
+                Text(aiAnswer)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(16)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private var breakdownCard: some View {

@@ -38,9 +38,24 @@ struct GoalEditorView: View {
         VStack(spacing: 0) {
             Form {
                 Section {
-                    TextField("Image URL (Logo)", text: $viewModel.logoText, prompt: Text("https://…"))
-                    TextField("Goal Name", text: $viewModel.name, prompt: Text("e.g. Vacation"))
-                        .focused($nameFocused)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("Image URL (Logo)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        TextField("Image URL (Logo)", text: $viewModel.logoText, prompt: Text("https://…"))
+                            .labelsHidden()
+                            .textFieldStyle(.roundedBorder)
+                            .autocorrectionDisabled()
+                    }
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("Goal Name")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        TextField("Goal Name", text: $viewModel.name, prompt: Text("e.g. Vacation"))
+                            .labelsHidden()
+                            .textFieldStyle(.roundedBorder)
+                            .focused($nameFocused)
+                    }
                     if let message = viewModel.nameError {
                         fieldError(message)
                     }
@@ -51,7 +66,14 @@ struct GoalEditorView: View {
                 }
 
                 Section {
-                    TextField("Target Goal Amount", text: $viewModel.targetAmountText, prompt: Text("₹0"))
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("Target Goal Amount")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        TextField("Target Goal Amount", text: $viewModel.targetAmountText, prompt: Text("₹0"))
+                            .labelsHidden()
+                            .textFieldStyle(.roundedBorder)
+                    }
                     if let message = viewModel.targetAmountError {
                         fieldError(message)
                     }
@@ -66,7 +88,14 @@ struct GoalEditorView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     } else {
-                        TextField("Starting Saved Amount", text: $viewModel.currentAmountText, prompt: Text("₹0"))
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("Starting Saved Amount")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            TextField("Starting Saved Amount", text: $viewModel.currentAmountText, prompt: Text("₹0"))
+                                .labelsHidden()
+                                .textFieldStyle(.roundedBorder)
+                        }
                         if let message = viewModel.currentAmountError {
                             fieldError(message)
                         }

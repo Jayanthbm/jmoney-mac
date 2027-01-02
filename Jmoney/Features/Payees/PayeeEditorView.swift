@@ -19,20 +19,34 @@ struct PayeeEditorView: View {
 
         VStack(spacing: 0) {
             Form {
-                TextField("Payee Name", text: $viewModel.name, prompt: Text("e.g. Starbucks, Amazon"))
-                    .focused($nameFocused)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Payee Name")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    TextField("Payee Name", text: $viewModel.name, prompt: Text("e.g. Starbucks, Amazon"))
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                        .focused($nameFocused)
+                }
                 if viewModel.showsNameError {
                     Text("Payee name is required")
                         .font(.caption)
                         .foregroundStyle(.red)
                 }
 
-                TextField(
-                    "Logo URL (Optional)",
-                    text: $viewModel.logoText,
-                    prompt: Text("https://…")
-                )
-                .autocorrectionDisabled()
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Logo URL (Optional)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    TextField(
+                        "Logo URL (Optional)",
+                        text: $viewModel.logoText,
+                        prompt: Text("https://…")
+                    )
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                }
 
                 Section("Preview") {
                     HStack(spacing: 10) {
